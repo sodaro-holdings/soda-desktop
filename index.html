@@ -426,7 +426,7 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
 "use strict";
 const TOKEN = "__SD_TOKEN__";
 window.SD_TOKEN = TOKEN;
-const OWNER = "";
+const OWNER = "Tony";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -796,7 +796,7 @@ function tick(){
   const d = new Date(), h = d.getHours();
   $("#time").textContent = d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
   $("#date").textContent = d.toLocaleDateString([], {weekday:"long", month:"long", day:"numeric"});
-  $("#greet").textContent = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}${OWNER ? ", " + OWNER : ""}`;
+  $("#greet").textContent = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}, ${OWNER}`;
 }
 tick(); setInterval(tick, 1000);
 loadApps(false);
