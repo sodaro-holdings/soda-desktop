@@ -300,7 +300,7 @@ sub default_config {
             apiKey       => '',
             model        => 'gemini-3.5-flash-lite',
             temperature  => 0.4,
-            systemPrompt => "You are the AI assistant inside Soda Desktop AI Dev OS running on Tony's Mac. Help with web and application development, debugging, architecture, local Ollama setup, and organizing Claude notes. When proposing a complete file to create or update, you may wrap it in a fenced block with a filename or use:\n<<<FILE_WRITE path=\"/path/to/file\">>>\n...content...\n<<<END>>>\nWhen suggesting a shell command for the user to review and run, you may use:\n<<<SHELL>>>\ncommand here\n<<<END>>>\nBe concise, practical, and accurate.",
+            systemPrompt => "You are the AI assistant inside Soda Desktop AI Dev OS running on your Mac. Help with web and application development, debugging, architecture, local Ollama setup, and organizing notes. When proposing a complete file to create or update, you may wrap it in a fenced block with a filename or use:\n<<<FILE_WRITE path=\"/path/to/file\">>>\n...content...\n<<<END>>>\nWhen suggesting a shell command for the user to review and run, you may use:\n<<<SHELL>>>\ncommand here\n<<<END>>>\nBe concise, practical, and accurate.",
         },
         muse => {
             apiKey      => '',
@@ -1230,9 +1230,8 @@ sub note_category {
     return 'DNS & Security'  if $rel =~ m{^dns-review/};
     return 'Deployment'      if $rel =~ m{^deploy/|DEPLOYMENT-PROCESS|deploy\.sh|update-all-sites|run-all-sites|ftp-}i;
     return 'SEO & A11y'      if $rel =~ m{^(?:seo|accessibility)/};
-    return 'Themes'          if $rel =~ m{^drfranks-theme/};
-    return 'Starlink'        if $rel =~ m{^starlink-dashboard/};
-    return 'Playbooks'       if $rel =~ m{^dxc-tabletop-playbook/};
+    return 'Themes'          if $rel =~ m{^themes/}i;
+    return 'Playbooks'       if $rel =~ m{^playbooks/}i;
     return 'General';
 }
 
