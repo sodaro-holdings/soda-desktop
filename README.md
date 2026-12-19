@@ -2,6 +2,8 @@
 
 A full-screen launcher and local AI development OS for this Mac. It keeps the original Soda Desktop live app launcher and adds integrated **AI Studio (Google AI Gemini, Meta Muse, xAI Grok + local/remote Ollama)**, **Ollama & Models management**, a **Claude Notes vault**, a **Local Files & Git editor**, and an async **zsh Terminal** — running on stock macOS Perl + curl with zero extra dependencies.
 
+> **Windows version:** see [`windows/`](windows/), a Windows PowerShell port with no installs. It has the live app launcher, local AI with Ollama and Hermes Agent, AI Studio, Claude Notes, Files and Terminal, limited to folders you allow. Start with [`windows/README.md`](windows/README.md).
+
 ## Install / Update
 Double-click **Install Soda Desktop.command**. It:
 1. copies the runtime (`launcher.pl`, `ai_backend.pl`, `index.html`, `ai-os.css`, `ai-os.js`, `open-ui.sh`) to `~/Library/Application Support/SodaDesktop`
