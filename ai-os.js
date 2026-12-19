@@ -1,4 +1,4 @@
-/* Soda Desktop — AI Dev OS client module */
+/* Soda-Desktop - AI Dev Dashboard client module */
 (function(){
 "use strict";
 
@@ -25,6 +25,9 @@ const S = {
   geminiModels: [],
   museModels: [],
   grokModels: [],
+  openaiModels: [],
+  deepseekModels: [],
+  copilotModels: [],
   provider: "gemini",
   model: "gemini-3.5-flash-lite",
   chat: [],
@@ -211,6 +214,7 @@ async function initData(){
   if (S.settings && S.settings.grok && S.settings.grok.hasKey) {
     loadOpenAICompatModels("grok", true);
   }
+  for (const [p] of EXTRA_PROVS) if (provReady(p)) loadOpenAICompatModels(p, true);
 }
 
 async function checkOllamaBadges(){
@@ -243,7 +247,7 @@ function updateBadges(){
     const mOk = S.settings && S.settings.muse && S.settings.muse.hasKey;
     const xOk = S.settings && S.settings.grok && S.settings.grok.hasKey;
     const oOk = (S.ollamaLocal && S.ollamaLocal.reachable) || (S.ollamaRemote && S.ollamaRemote.reachable);
-    const active = [gOk && "Gemini", mOk && "Muse", xOk && "Grok", oOk && "Ollama"].filter(Boolean);
+    const active = [gOk && "Gemini", mOk && "Muse", xOk && "Grok", provReady("openai") && "ChatGPT", provReady("deepseek") && "DeepSeek", provReady("copilot") && "Copilot", oOk && "Ollama"].filter(Boolean);
     sb.textContent = active.length > 1 ? `${active.length} ready` : (active[0] || "Setup");
     sb.className = "badge " + (active.length ? "ok" : "warn");
   }
@@ -264,7 +268,7 @@ async function checkHermesBadge(){
   if (S.tab === "hermes") renderHermes();
 }
 
-/* ---------- AI STATUS BAR (Claude, Muse, Quick, Grok + stack) ---------- */
+/* ---------- AI STATUS BAR (Claude, Muse, Quick, Grok, ChatGPT, DeepSeek, Copilot + stack) ---------- */
 function findLocalAppByRe(re){
   const list = (typeof window.SD_GET_APPS === "function") ? (window.SD_GET_APPS() || []) : [];
   const matches = list.filter(a => re.test(a.name || "") || re.test(a.bundleId || ""));
@@ -289,6 +293,8 @@ function renderStatusBar(){
   const museApp   = findLocalAppByRe(/\bmuse\b/i);
   const quickApp  = findLocalAppByRe(/amazon quick|aws quick|^quick$/i);
   const grokApp   = findLocalAppByRe(/\bgrok\b/i);
+  const extraApps = {};
+  for (const [p] of EXTRA_PROVS) extraApps[p] = findLocalAppByRe(EXTRA_APP_RE[p]);
 
   const fmtMem = mb => mb >= 1024 ? (mb/1024).toFixed(1) + " GB" : Math.round(mb) + " MB";
   const chip = (id, label, cls, meta, title) =>
@@ -319,6 +325,7 @@ function renderStatusBar(){
     appChip("muse",   "Muse",   museApp,   mOk, "API ready", "add key"),
     appChip("quick",  "Quick",  quickApp,  false, "", "not installed"),
     appChip("grok",   "Grok",   grokApp,   xOk, "API ready", "setup"),
+    ...EXTRA_PROVS.map(([p]) => appChip(p, provInfo(p).short, extraApps[p], provReady(p), "API ready", "web")),
     `<span style="width:1px;height:18px;background:var(--line);margin:0 2px"></span>`,
     chip("gemini", "Gemini", gOk ? "ready" : "", gOk ? (S.settings?.gemini?.model || "ready") : "add key", "Open Google AI Gemini in AI Studio"),
     chip("ollama", "Ollama", oOk ? "on" : "", oOk ? (`v${(S.ollamaLocal?.reachable ? S.ollamaLocal.version : S.ollamaRemote?.version) || "on"}`) : "off", "Open Ollama & Models"),
@@ -358,16 +365,39 @@ async function loadGeminiModels(quiet){
   }
 }
 
+/* Extra OpenAI-compatible providers: ChatGPT, DeepSeek, Copilot */
+const EXTRA_PROVS = [["openai","o"],["deepseek","d"],["copilot","c"]];
+function provInfo(p){
+  return ({
+    openai:   { label: "ChatGPT (OpenAI)", short: "ChatGPT",  model: "gpt-6.2-sol",    url: "https://api.openai.com/v1",
+                def: ["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-terra", "gpt-6-luna"] },
+    deepseek: { label: "DeepSeek",         short: "DeepSeek", model: "deepseek-flash", url: "https://api.deepseek.com",
+                def: ["deepseek-flash", "deepseek-v4-pro"] },
+    copilot:  { label: "Copilot",          short: "Copilot",  model: "",               url: "", keyOptional: true, def: [] },
+  })[p];
+}
+const EXTRA_APP_RE = {
+  openai:   /^chatgpt$|com\.openai\.chat/i,
+  deepseek: /deepseek/i,
+  copilot:  /^(microsoft )?copilot$|com\.microsoft\.copilot/i,
+};
+function provReady(p){
+  const s = S.settings && S.settings[p];
+  if (!s) return false;
+  return p === "copilot" ? !!s.baseUrl : !!s.hasKey;
+}
+
 async function loadOpenAICompatModels(prov, quiet){
-  const label = prov === "muse" ? "Muse" : "Grok";
+  const label = prov === "muse" ? "Muse" : prov === "grok" ? "Grok" : (provInfo(prov)?.short || prov);
   try {
     const r = await api(`/api/${prov}/models`);
     if (r.ok) {
       const all = r.models || [];
-      const filtered = all.filter(m => !/image|video|voice|audio|tts|embed/i.test(m.id));
+      const filtered = all.filter(m => !/image|video|voice|audio|tts|embed|whisper|dall-e|moderation|realtime|transcribe|sora/i.test(m.id));
       const list = filtered.length ? filtered : all;
       if (prov === "muse") S.museModels = list;
-      else S.grokModels = list;
+      else if (prov === "grok") S.grokModels = list;
+      else S[prov + "Models"] = list;
       if (S.provider === prov && list.length && !list.some(m => m.id === S.model)) {
         S.model = list[0].id;
       }
@@ -397,11 +427,15 @@ function renderStudioSelectors(){
   } else if (S.provider === "grok") {
     const def = ["grok-4.7", "grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20-0309-reasoning", "grok-4.20-0309-non-reasoning"];
     models = S.grokModels.length ? S.grokModels.map(m => m.id) : def;
+  } else if (provInfo(S.provider)) {
+    const pi = provInfo(S.provider);
+    const got = S[S.provider + "Models"] || [];
+    models = got.length ? got.map(m => m.id) : pi.def.slice();
   } else {
     const src = S.provider === "ollama-remote" ? S.ollamaRemote : S.ollamaLocal;
     models = (src && src.models && src.models.length) ? src.models.map(m => m.name) : [(S.settings?.ollama?.defaultModel || "qwen3.5:4b")];
   }
-  if (!models.includes(S.model)) models.unshift(S.model);
+  if (S.model && !models.includes(S.model)) models.unshift(S.model);
   modEl.innerHTML = models.map(m => `<option value="${esc(m)}"${m === S.model ? " selected" : ""}>${esc(m)}</option>`).join("");
 
   const stPill = q("#st-status");
@@ -418,6 +452,11 @@ function renderStudioSelectors(){
       const ok = S.settings && S.settings.grok && S.settings.grok.hasKey;
       stPill.className = "pill " + (ok ? "ok" : "warn");
       stPill.textContent = ok ? "xAI Grok key ready" : "Add Grok API key in Settings";
+    } else if (provInfo(S.provider)) {
+      const pi = provInfo(S.provider);
+      const ok = provReady(S.provider);
+      stPill.className = "pill " + (ok ? "ok" : "warn");
+      stPill.textContent = ok ? `${pi.label} ready` : (pi.keyOptional ? `Add ${pi.short} endpoint URL in Settings` : `Add ${pi.short} API key in Settings`);
     } else {
       const src = S.provider === "ollama-remote" ? S.ollamaRemote : S.ollamaLocal;
       const ok = src && src.reachable;
@@ -736,6 +775,9 @@ function renderHermes(){
             <option value="gemini"${mode==="gemini"?" selected":""}>Google AI Gemini (OpenAI-compat)</option>
             <option value="muse"${mode==="muse"?" selected":""}>Meta Muse (api.meta.ai/v1)</option>
             <option value="grok"${mode==="grok"?" selected":""}>xAI Grok (api.x.ai/v1)</option>
+            <option value="openai"${mode==="openai"?" selected":""}>ChatGPT / OpenAI (api.openai.com/v1)</option>
+            <option value="deepseek"${mode==="deepseek"?" selected":""}>DeepSeek (api.deepseek.com)</option>
+            <option value="copilot"${mode==="copilot"?" selected":""}>Copilot (your OpenAI-compat endpoint)</option>
             <option value="custom"${mode==="custom"?" selected":""}>Custom OpenAI-compat URL</option>
           </select>
         </div>
@@ -1107,6 +1149,14 @@ async function openSettings(){
   q("#set-xkey-status").textContent = s.grok?.hasKey ? `Saved (${s.grok.keyHint})` : "No key saved yet";
   q("#set-xurl").value = s.grok?.baseUrl || "https://api.x.ai/v1";
   q("#set-xmodel").value = s.grok?.model || "grok-4.7";
+  for (const [p, c] of EXTRA_PROVS) {
+    const pi = provInfo(p), sp = s[p] || {};
+    if (!q(`#set-${c}key`)) continue;
+    q(`#set-${c}key`).value = "";
+    q(`#set-${c}key-status`).textContent = sp.hasKey ? `Saved (${sp.keyHint})` : (pi.keyOptional ? "Optional — no key saved" : "No key saved yet");
+    q(`#set-${c}url`).value = sp.baseUrl || pi.url;
+    q(`#set-${c}model`).value = sp.model || pi.model;
+  }
   q("#set-sysprompt").value = s.gemini.systemPrompt || "";
   q("#set-fullaccess").checked = !!s.workspace.allowFullMachine;
   q("#set-roots").value = (s.workspace.roots || []).join("\n");
@@ -1141,6 +1191,18 @@ async function saveSettings(){
   if (mk) body.muse.apiKey = mk;
   const xk = q("#set-xkey").value.trim();
   if (xk) body.grok.apiKey = xk;
+  for (const [p, c] of EXTRA_PROVS) {
+    if (!q(`#set-${c}url`)) continue;
+    const pi = provInfo(p);
+    const ent = {};
+    const u = q(`#set-${c}url`).value.trim() || pi.url;
+    const mo = q(`#set-${c}model`).value.trim() || pi.model;
+    if (u) ent.baseUrl = u;
+    if (mo) ent.model = mo;
+    const kk = q(`#set-${c}key`).value.trim();
+    if (kk) ent.apiKey = kk;
+    body[p] = ent;
+  }
   const r = await api("/api/settings", { method: "POST", body });
   if (r.ok) {
     S.settings = r.settings;
@@ -1150,6 +1212,7 @@ async function saveSettings(){
     if (r.settings.gemini.hasKey) loadGeminiModels(true);
     if (r.settings.muse?.hasKey) loadOpenAICompatModels("muse", true);
     if (r.settings.grok?.hasKey) loadOpenAICompatModels("grok", true);
+    for (const [p] of EXTRA_PROVS) if (provReady(p)) loadOpenAICompatModels(p, true);
     if (S.tab === "studio") renderStudioSelectors();
   } else toast(r.error || "Save failed", "bad");
 }
@@ -1188,6 +1251,15 @@ function bindEvents(){
       if (S.settings?.gemini?.hasKey) { S.provider = "gemini"; S.model = S.settings?.gemini?.model || "gemini-3.5-flash-lite"; return setTab("studio"); }
       return openSettings();
     }
+    if (provInfo(id)) {
+      const a = findLocalAppByRe(EXTRA_APP_RE[id]);
+      if (a && window.SD_ACT) return window.SD_ACT("launch", a);
+      if (provReady(id)) { S.provider = id; S.model = S.settings?.[id]?.model || provInfo(id).model; return setTab("studio"); }
+      api("/api/ai/open-web", { method: "POST", body: { site: id } })
+        .then(r => toast(r.message || r.error || "Opening\u2026", r.ok ? "" : "warn"))
+        .catch(e => toast("Could not open web page: " + e.message, "bad"));
+      return;
+    }
     if (id === "ollama") return setTab("ollama");
     if (id === "hermes") return setTab("hermes");
   });
@@ -1209,6 +1281,13 @@ function bindEvents(){
     if (r.ok) { S.settings = r.settings; q("#set-xkey-status").textContent = "Cleared"; toast("Grok API key cleared"); updateBadges(); }
   });
   q("#set-test-grok")?.addEventListener("click", () => loadOpenAICompatModels("grok", false));
+  for (const [p, c] of EXTRA_PROVS) {
+    q(`#set-clear-${c}key`)?.addEventListener("click", async () => {
+      const r = await api("/api/settings", { method: "POST", body: { [p]: { clearKey: true } } });
+      if (r.ok) { S.settings = r.settings; q(`#set-${c}key-status`).textContent = "Cleared"; toast(`${provInfo(p).short} API key cleared`); updateBadges(); }
+    });
+    q(`#set-test-${p}`)?.addEventListener("click", () => loadOpenAICompatModels(p, false));
+  }
   q("#prev-close")?.addEventListener("click", () => { q("#modal-preview").classList.add("hidden"); q("#preview-frame").srcdoc = ""; });
   q("#modal-preview")?.addEventListener("click", e => { if (e.target.id === "modal-preview") { q("#modal-preview").classList.add("hidden"); q("#preview-frame").srcdoc = ""; } });
   q("#modal-settings")?.addEventListener("click", e => { if (e.target.id === "modal-settings") q("#modal-settings").classList.add("hidden"); });
@@ -1219,6 +1298,7 @@ function bindEvents(){
     if (S.provider === "gemini") S.model = S.settings?.gemini?.model || "gemini-3.5-flash-lite";
     else if (S.provider === "muse") S.model = S.settings?.muse?.model || "muse-spark-1.3";
     else if (S.provider === "grok") S.model = S.settings?.grok?.model || "grok-4.7";
+    else if (provInfo(S.provider)) S.model = S.settings?.[S.provider]?.model || provInfo(S.provider).model;
     else S.model = (S.provider === "ollama-remote" ? S.ollamaRemote : S.ollamaLocal)?.models?.[0]?.name || S.settings?.ollama?.defaultModel || "qwen3.5:4b";
     renderStudioSelectors();
   });
@@ -1347,7 +1427,7 @@ function bindEvents(){
     }
     if (e.target.id === "hm-open-studio") {
       const m = S.settings?.hermes?.endpointMode;
-      S.provider = m === "ollama-remote" ? "ollama-remote" : m === "gemini" ? "gemini" : m === "muse" ? "muse" : m === "grok" ? "grok" : "ollama-local";
+      S.provider = m === "ollama-remote" ? "ollama-remote" : m === "gemini" ? "gemini" : m === "muse" ? "muse" : m === "grok" ? "grok" : provInfo(m) ? m : "ollama-local";
       S.model = S.settings?.hermes?.model || S.hermes?.liveConfig?.defaultModel || S.settings?.ollama?.defaultModel || "qwen3.5:4b";
       S.devTools = true;
       setTab("studio");

@@ -1,4 +1,4 @@
-/* Soda Desktop — AI Dev OS extension styles */
+/* Soda-Desktop - AI Dev Dashboard extension styles */
 #app.ai-view{grid-template-rows:auto auto auto 1fr auto}
 .ai-statusbar{display:flex;align-items:center;gap:10px;background:rgba(12,16,30,.55);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:38px;overflow-x:auto}
 .ai-statusbar .sb-lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);font-weight:700;white-space:nowrap}

@@ -1,6 +1,6 @@
-# Soda Desktop — AI Dev OS
+# Soda-Desktop - AI Dev Dashboard
 
-A full-screen launcher and local AI development OS for this Mac. It keeps the original Soda Desktop live app launcher and adds integrated **AI Studio (Google AI Gemini, Meta Muse, xAI Grok + local/remote Ollama)**, **Ollama & Models management**, a **Claude Notes vault**, a **Local Files & Git editor**, and an async **zsh Terminal** — running on stock macOS Perl + curl with zero extra dependencies.
+A full-screen launcher and local AI development OS for this Mac. It keeps the original Soda Desktop live app launcher and adds integrated **AI Studio (Google AI Gemini, Meta Muse, xAI Grok, ChatGPT, DeepSeek, Copilot + local/remote Ollama)**, **Ollama & Models management**, a **Claude Notes vault**, a **Local Files & Git editor**, and an async **zsh Terminal** — running on stock macOS Perl + curl with zero extra dependencies.
 
 > **Windows version:** see [`windows/`](windows/), a Windows PowerShell port with no installs. It has the live app launcher, local AI with Ollama and Hermes Agent, AI Studio, Claude Notes, Files and Terminal, limited to folders you allow. Start with [`windows/README.md`](windows/README.md).
 
@@ -42,7 +42,7 @@ Soda Desktop stores reusable hardware-class presets in `device-configs/<matchStr
 | Tab | Purpose |
 |---|---|
 | **Apps** (`⌘1`) | Original Soda Desktop dashboard: live app grid, CPU/RAM/disk stats, command bar, bulk quit confirmations. |
-| **AI Studio** (`⌘2`) | Unified chat & web/app builder using **Google AI (Gemini API)**, **Meta Muse (`api.meta.ai`)**, **xAI Grok (`api.x.ai`)**, **Local Mac Ollama**, or **Remote/Ubuntu Ollama**. Attach Claude notes or local files as context, toggle Dev Tools (`<<<FILE_WRITE>>>` / `<<<SHELL>>>` action cards), and preview generated HTML/CSS/JS live inside a sandboxed iframe. |
+| **AI Studio** (`⌘2`) | Unified chat & web/app builder using **Google AI (Gemini API)**, **Meta Muse (`api.meta.ai`)**, **xAI Grok (`api.x.ai`)**, **ChatGPT (`api.openai.com`)**, **DeepSeek (`api.deepseek.com`)**, **Copilot (your OpenAI-compatible endpoint)**, **Local Mac Ollama**, or **Remote/Ubuntu Ollama**. Attach Claude notes or local files as context, toggle Dev Tools (`<<<FILE_WRITE>>>` / `<<<SHELL>>>` action cards), and preview generated HTML/CSS/JS live inside a sandboxed iframe. |
 | **Ollama & Models** (`⌘3`) | Hardware diagnostics, Local vs Remote target switcher (auto-normalizes `/v1`, `/api`, or bare `host:port`), live **Test Typed URL** probe, **Start/Stop Local**, **Check Update / Update Ollama**, OpenAI-compatible `/v1` endpoint copy chip, hardware-tuned defaults, per-model **Update / Delete / Unload**, and recommended local models sized for your Mac's RAM. |
 | **Hermes** (`⌘4`) | Nous Research **Hermes Agent** integration: CLI, update status (`.update_check`), & Gateway (`:8642`) status, one-click **Update Hermes (`hermes update`)**, update-policy toggles (`updates.check`, `pre_update_backup`), safe in-place **Save & Patch `~/.hermes/config.yaml` + `.env`** (preserves existing v0.21+ config sections and creates `.bak`), Start/Stop Gateway, and quick one-shot CLI runner. |
 | **Claude Notes** (`⌘5`) | Searchable, categorized vault of `~/Documents/Claude/` docs (flags `.icloud` stubs safely), markdown preview/edit, custom notes saved in `~/Documents/Claude/AI-Dev-OS-Notes/`, and one-click **Send to AI Studio**. |
@@ -53,15 +53,15 @@ Soda Desktop stores reusable hardware-class presets in `device-configs/<matchStr
 | File | Purpose |
 |---|---|
 | `launcher.pl` | Local HTTP service on `127.0.0.1:8787`. App scan/status/launch/quit/reveal + delegates AI OS API routes. |
-| `ai_backend.pl` | Zero-dependency Perl backend for settings, hardware diagnostics, Ollama proxy, Gemini / Meta Muse / xAI Grok API proxy, async job runner, Claude Notes, local Files/Git, and zsh Terminal. |
-| `index.html` | Unified dashboard shell (Apps + AI Dev OS tabs + preview/settings modals). |
-| `ai-os.css` / `ai-os.js` | Styling and client logic for the AI Dev OS modules. |
+| `ai_backend.pl` | Zero-dependency Perl backend for settings, hardware diagnostics, Ollama proxy, Gemini / Meta Muse / xAI Grok / ChatGPT / DeepSeek / Copilot API proxy, async job runner, Claude Notes, local Files/Git, and zsh Terminal. |
+| `index.html` | Unified dashboard shell (Apps + AI Dev Dashboard tabs + preview/settings modals). |
+| `ai-os.css` / `ai-os.js` | Styling and client logic for the AI Dev Dashboard modules. |
 | `open-ui.sh` | Opens the dashboard in kiosk mode in Chrome, Edge, Brave or Vivaldi (separate profile). Falls back to Safari full screen. |
 | `Open Soda Desktop.command` | Reopens the dashboard after you quit it. |
 | `Uninstall Soda Desktop.command` | Removes LaunchAgents and runtime files (keeps this folder and logs). |
 
 ## Setup Notes
-- **Google AI (Gemini) / Meta Muse / xAI Grok:** Click the `⚙` icon (or `⌘,`), paste your API key for any provider, and click **Verify & Load Models**. Keys are saved locally in `~/Library/Application Support/SodaDesktop/ai-os-config.json` with `0600` permissions and sent server-side via `curl --config -` on stdin (never exposed in browser DOM or `ps` argv).
+- **Google AI (Gemini) / Meta Muse / xAI Grok / ChatGPT / DeepSeek / Copilot:** Click the `⚙` icon (or `⌘,`), paste your API key for any provider, and click **Verify & Load Models**. Keys are saved locally in `~/Library/Application Support/SodaDesktop/ai-os-config.json` with `0600` permissions and sent server-side via `curl --config -` on stdin (never exposed in browser DOM or `ps` argv).
 - **Local vs Remote Ollama:** Defaults and model recommendations adapt automatically to this Mac's hardware (e.g., `qwen3.8:27b` on 32 GB Apple Silicon, or 1B–3B models on 8 GB Intel Macs). You can also point **Remote Ollama** at a separate Ubuntu/LAN box (`OLLAMA_HOST=0.0.0.0:11434 ollama serve`).
 
 ## Security
@@ -77,6 +77,10 @@ Soda Desktop stores reusable hardware-class presets in `device-configs/<matchStr
   | Google AI (Gemini) | `generativelanguage.googleapis.com` | You chat or **Verify & Load Models** with Gemini. Sends the prompt, chat history and any attached notes or files, with your API key. |
   | Meta Muse | `api.meta.ai` | Same, when Meta Muse is the provider. |
   | xAI Grok | `api.x.ai` | Same, when xAI Grok is the provider. |
+  | ChatGPT (OpenAI) | `api.openai.com` | Same, when ChatGPT is the provider. |
+  | DeepSeek | `api.deepseek.com` | Same, when DeepSeek is the provider. |
+  | Copilot | the endpoint you enter | Same, when Copilot is the provider. Nothing is sent until you set a URL. |
+  | chatgpt.com / chat.deepseek.com / copilot.microsoft.com | your default browser | Only when you click that status-bar chip with no app installed and no key saved. Soda Desktop just opens the page. |
   | Remote Ollama | the URL you set | Chats and model actions with the Remote target. It is also polled **automatically** for status when the dashboard opens or the Ollama tab refreshes, whenever a Remote URL is saved. |
   | GitHub | `api.github.com` | **Check Update** in Ollama & Models or Hermes: asks for the latest release number. Only that request is sent (plus your IP address, as with any web request). |
   | Ollama | `ollama.com`, `github.com` | **Update Ollama**: downloads the new version. |

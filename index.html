@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Soda Desktop — AI Dev OS</title>
+<title>Soda-Desktop - AI Dev Dashboard</title>
 <script>
 /* Theme: auto (follows macOS) / light / dark. Applied before the page paints, so there is no flash. */
 (function(){var m="auto";try{m=localStorage.getItem("sd.theme")||"auto"}catch(e){}
@@ -127,7 +127,7 @@ html[data-theme="light"] .acts button:hover{color:#fff}
 html[data-theme="light"] .toast{background:#fff;box-shadow:0 10px 30px rgba(15,23,42,.14)}
 html[data-theme="light"] .modal{background:rgba(15,23,42,.35)}
 html[data-theme="light"] .card{background:#fff;box-shadow:0 24px 60px rgba(15,23,42,.22)}
-/* AI Dev OS views */
+/* AI Dev Dashboard views */
 html[data-theme="light"] .ai-statusbar{background:rgba(255,255,255,.75)}
 html[data-theme="light"] .sb-chip{background:#fff}
 html[data-theme="light"] .sb-chip .sb-dot{background:#b6bdcc}
@@ -230,6 +230,9 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
               <option value="gemini">Google AI (Gemini API)</option>
               <option value="muse">Meta Muse (api.meta.ai)</option>
               <option value="grok">xAI Grok (api.x.ai)</option>
+              <option value="openai">ChatGPT (OpenAI API)</option>
+              <option value="deepseek">DeepSeek (api.deepseek.com)</option>
+              <option value="copilot">Copilot (your endpoint)</option>
               <option value="ollama-local">Ollama — Local Mac</option>
               <option value="ollama-remote">Ollama — Remote / Ubuntu</option>
             </select>
@@ -381,7 +384,7 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
 </div></div>
 
 <div class="modal modal-mid hidden" id="modal-settings"><div class="card">
-  <div class="panel-hdr"><h3>AI Dev OS Settings</h3><button class="btn sm" id="set-close">Close</button></div>
+  <div class="panel-hdr"><h3>AI Dev Dashboard Settings</h3><button class="btn sm" id="set-close">Close</button></div>
   <div class="modal-body-scroll">
     <div class="alert info">API keys are stored locally in <code id="set-cfgpath"></code> with <code>0600</code> permissions and sent server-side via curl stdin — never exposed to web pages or process lists.</div>
     <div class="field"><label>Google AI (Gemini) API Key — <span id="set-gkey-status" class="muted"></span></label>
@@ -412,6 +415,37 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
     <div class="grid2">
       <div class="field"><label>Grok Base URL</label><input class="inp" id="set-xurl" placeholder="https://api.x.ai/v1"></div>
       <div class="field"><label>Default Grok Model</label><input class="inp" id="set-xmodel" placeholder="grok-4.7"></div>
+    </div>
+
+    <div class="field" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"><label>ChatGPT (OpenAI) API Key — <span id="set-okey-status" class="muted"></span></label>
+      <div class="row-wrap"><input class="inp" type="password" id="set-okey" placeholder="Paste sk-… key from platform.openai.com (leave blank to keep existing)" style="flex:1">
+      <button class="btn sm" id="set-test-openai">Verify &amp; Load Models</button>
+      <button class="btn sm danger" id="set-clear-okey">Clear</button></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>OpenAI Base URL</label><input class="inp" id="set-ourl" placeholder="https://api.openai.com/v1"></div>
+      <div class="field"><label>Default ChatGPT Model</label><input class="inp" id="set-omodel" placeholder="gpt-6.2-sol"></div>
+    </div>
+
+    <div class="field" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"><label>DeepSeek API Key — <span id="set-dkey-status" class="muted"></span></label>
+      <div class="row-wrap"><input class="inp" type="password" id="set-dkey" placeholder="Paste sk-… key from platform.deepseek.com (leave blank to keep existing)" style="flex:1">
+      <button class="btn sm" id="set-test-deepseek">Verify &amp; Load Models</button>
+      <button class="btn sm danger" id="set-clear-dkey">Clear</button></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>DeepSeek Base URL</label><input class="inp" id="set-durl" placeholder="https://api.deepseek.com"></div>
+      <div class="field"><label>Default DeepSeek Model</label><input class="inp" id="set-dmodel" placeholder="deepseek-flash"></div>
+    </div>
+
+    <div class="field" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"><label>Copilot Endpoint Key (optional) — <span id="set-ckey-status" class="muted"></span></label>
+      <div class="row-wrap"><input class="inp" type="password" id="set-ckey" placeholder="Paste the key for your Copilot / Azure endpoint (leave blank to keep existing)" style="flex:1">
+      <button class="btn sm" id="set-test-copilot">Verify &amp; Load Models</button>
+      <button class="btn sm danger" id="set-clear-ckey">Clear</button></div>
+    </div>
+    <div class="muted" style="font-size:12px;margin:-4px 0 8px">Copilot has no public API key. Point this at an OpenAI-compatible endpoint you are allowed to use (for example Azure AI Foundry). Save first, then Verify.</div>
+    <div class="grid2">
+      <div class="field"><label>Copilot Base URL (OpenAI-compatible)</label><input class="inp" id="set-curl" placeholder="https://YOUR-RESOURCE.openai.azure.com/openai/v1"></div>
+      <div class="field"><label>Default Copilot Model / Deployment</label><input class="inp" id="set-cmodel" placeholder="your-deployment-name"></div>
     </div>
     <div class="field"><label>System Prompt</label><textarea class="ta" id="set-sysprompt" rows="4"></textarea></div>
     <div class="field">

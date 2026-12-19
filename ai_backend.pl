@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# Soda Desktop — AI Dev OS backend module
+# Soda-Desktop - AI Dev Dashboard backend module
 # Zero-dependency Perl 5.30 module loaded by launcher.pl.
 # Provides:
 #   • Hardware & dev environment diagnostics (Intel/Apple Silicon, RAM, disk, tools)
@@ -300,7 +300,7 @@ sub default_config {
             apiKey       => '',
             model        => 'gemini-3.5-flash-lite',
             temperature  => 0.4,
-            systemPrompt => "You are the AI assistant inside Soda Desktop AI Dev OS running on your Mac. Help with web and application development, debugging, architecture, local Ollama setup, and organizing notes. When proposing a complete file to create or update, you may wrap it in a fenced block with a filename or use:\n<<<FILE_WRITE path=\"/path/to/file\">>>\n...content...\n<<<END>>>\nWhen suggesting a shell command for the user to review and run, you may use:\n<<<SHELL>>>\ncommand here\n<<<END>>>\nBe concise, practical, and accurate.",
+            systemPrompt => "You are the AI assistant inside Soda-Desktop - AI Dev Dashboard running on your Mac. Help with web and application development, debugging, architecture, local Ollama setup, and organizing notes. When proposing a complete file to create or update, you may wrap it in a fenced block with a filename or use:\n<<<FILE_WRITE path=\"/path/to/file\">>>\n...content...\n<<<END>>>\nWhen suggesting a shell command for the user to review and run, you may use:\n<<<SHELL>>>\ncommand here\n<<<END>>>\nBe concise, practical, and accurate.",
         },
         muse => {
             apiKey      => '',
@@ -312,6 +312,24 @@ sub default_config {
             apiKey      => '',
             baseUrl     => 'https://api.x.ai/v1',
             model       => 'grok-4.7',
+            temperature => 0.4,
+        },
+        openai => {
+            apiKey      => '',
+            baseUrl     => 'https://api.openai.com/v1',
+            model       => 'gpt-6.2-sol',
+            temperature => 0.4,
+        },
+        deepseek => {
+            apiKey      => '',
+            baseUrl     => 'https://api.deepseek.com',
+            model       => 'deepseek-flash',
+            temperature => 0.4,
+        },
+        copilot => {
+            apiKey      => '',
+            baseUrl     => '',
+            model       => '',
             temperature => 0.4,
         },
         workspace => {
@@ -354,6 +372,25 @@ sub save_config {
     write_file_atomic($CFG_FILE, $J_PRETTY->encode($cfg), 0600);
 }
 
+# ------------------------------------------------- OpenAI-compatible provider table
+sub oai_compat_info {
+    my ($p) = @_;
+    my %d = (
+        muse     => { label => 'Meta Muse',        baseUrl => 'https://api.meta.ai/v1',    model => 'muse-spark-1.3' },
+        grok     => { label => 'xAI Grok',         baseUrl => 'https://api.x.ai/v1',       model => 'grok-4.7' },
+        openai   => { label => 'ChatGPT (OpenAI)', baseUrl => 'https://api.openai.com/v1', model => 'gpt-6.2-sol', noTemperature => 1 },
+        deepseek => { label => 'DeepSeek',         baseUrl => 'https://api.deepseek.com',  model => 'deepseek-flash' },
+        copilot  => { label => 'Copilot',          baseUrl => '',                          model => '', keyOptional => 1, azureHeader => 1 },
+    );
+    return $d{$p // ''};
+}
+
+sub oai_auth_headers {
+    my ($key, $info) = @_;
+    return () unless length($key // '');
+    return ("Authorization: Bearer $key", ($info && $info->{azureHeader}) ? ("api-key: $key") : ());
+}
+
 sub sanitize_config_for_client {
     my ($cfg) = @_;
     my $dots = "\x{2022}\x{2022}\x{2022}\x{2022}";
@@ -363,6 +400,19 @@ sub sanitize_config_for_client {
     my $mhint = length($mkey) >= 4 ? ($dots . substr($mkey, -4)) : (length($mkey) ? $dots : '');
     my $xkey = $cfg->{grok}{apiKey} // '';
     my $xhint = length($xkey) >= 4 ? ($dots . substr($xkey, -4)) : (length($xkey) ? $dots : '');
+    my %ext;
+    for my $pv (qw(openai deepseek copilot)) {
+        my $i  = oai_compat_info($pv);
+        my $ek = $cfg->{$pv}{apiKey} // '';
+        $ext{$pv} = {
+            hasKey      => length($ek) ? json_true() : json_false(),
+            keyHint     => length($ek) >= 4 ? ($dots . substr($ek, -4)) : (length($ek) ? $dots : ''),
+            baseUrl     => $cfg->{$pv}{baseUrl} // $i->{baseUrl},
+            model       => $cfg->{$pv}{model} // $i->{model},
+            temperature => 0 + ($cfg->{$pv}{temperature} // 0.4),
+            keyOptional => $i->{keyOptional} ? json_true() : json_false(),
+        };
+    }
     my $gwk = $cfg->{hermes}{gatewayKey} // '';
     my $gwh = length($gwk) >= 4 ? ($dots . substr($gwk, -4)) : (length($gwk) ? $dots : '');
     return {
@@ -400,6 +450,7 @@ sub sanitize_config_for_client {
             model       => $cfg->{grok}{model} // 'grok-4.7',
             temperature => 0 + ($cfg->{grok}{temperature} // 0.4),
         },
+        %ext,
         workspace => {
             allowFullMachine => $cfg->{workspace}{allowFullMachine} ? json_true() : json_false(),
             roots            => $cfg->{workspace}{roots},
@@ -822,6 +873,10 @@ sub hermes_endpoint_for {
     if ($mode eq 'grok') {
         return (normalize_http_url($cfg->{grok}{baseUrl} // 'https://api.x.ai/v1'), 'grok');
     }
+    if ($mode =~ /^(?:openai|deepseek|copilot)$/) {
+        my $i = oai_compat_info($mode);
+        return (normalize_http_url($cfg->{$mode}{baseUrl} // $i->{baseUrl}), $mode);
+    }
     if ($mode eq 'custom') {
         my $u = normalize_http_url($cfg->{hermes}{customBaseUrl} // '');
         return ($u, 'custom');
@@ -900,6 +955,14 @@ sub hermes_status {
     } elsif ($mode eq 'grok') {
         $ep_ok = length($cfg->{grok}{apiKey} // '') ? 1 : 0;
         $ep_err = $ep_ok ? '' : 'Add your xAI Grok API key in Settings';
+    } elsif ($mode =~ /^(?:openai|deepseek|copilot)$/) {
+        my $i = oai_compat_info($mode);
+        if (!length $ep_url) {
+            $ep_ok = 0; $ep_err = "Add the $i->{label} endpoint URL in Settings";
+        } else {
+            $ep_ok = ($i->{keyOptional} || length($cfg->{$mode}{apiKey} // '')) ? 1 : 0;
+            $ep_err = $ep_ok ? '' : "Add your $i->{label} API key in Settings";
+        }
     } elsif ($mode eq 'ollama-local' || $mode eq 'ollama-remote') {
         my $target = $mode eq 'ollama-remote' ? 'remote' : 'local';
         my $st = ollama_status($cfg, $target);
@@ -994,7 +1057,7 @@ sub hermes_write_config {
         write_file_atomic($cfg_path, encode('UTF-8', $patched), 0600);
     } else {
         my $yaml = <<"YAML";
-# Managed by Soda Desktop AI Dev OS
+# Managed by Soda-Desktop - AI Dev Dashboard
 model:
   api_key: ollama
   api_mode: chat_completions
@@ -1041,6 +1104,11 @@ YAML
     } elsif ($mode eq 'grok' && length($cfg->{grok}{apiKey} // '')) {
         $set_env->('XAI_API_KEY', $cfg->{grok}{apiKey});
         $set_env->('OPENAI_API_KEY', $cfg->{grok}{apiKey});
+    } elsif ($mode =~ /^(?:openai|deepseek|copilot)$/ && length($cfg->{$mode}{apiKey} // '')) {
+        $set_env->('DEEPSEEK_API_KEY', $cfg->{deepseek}{apiKey}) if $mode eq 'deepseek';
+        $set_env->('OPENAI_API_KEY', $cfg->{$mode}{apiKey});
+    } elsif ($mode eq 'copilot') {
+        $set_env->('OPENAI_API_KEY', 'none');
     } elsif ($mode eq 'ollama-local' || $mode eq 'ollama-remote') {
         $set_env->('OPENAI_API_KEY', 'ollama');
     }
@@ -1048,7 +1116,7 @@ YAML
     if (length($cfg->{hermes}{gatewayKey} // '')) {
         $set_env->('API_SERVER_KEY', $cfg->{hermes}{gatewayKey});
     }
-    my $out = "# Managed by Soda Desktop AI Dev OS (mode 0600)\n";
+    my $out = "# Managed by Soda-Desktop - AI Dev Dashboard (mode 0600)\n";
     for my $k (@order) {
         $out .= "$k=$env{$k}\n";
     }
@@ -1090,16 +1158,16 @@ sub gemini_list_models {
 
 # ------------------------------------------------- OpenAI-compatible (Muse/Grok)
 sub openai_compat_list_models {
-    my ($base_url, $key, $label) = @_;
+    my ($base_url, $key, $label, $info) = @_;
     $base_url = normalize_http_url($base_url);
     return { ok => json_false(), error => "No $label API key saved yet. Add one in Settings.", models => [] }
-        unless length($key // '');
-    return { ok => json_false(), error => "Invalid $label base URL.", models => [] }
+        unless length($key // '') || ($info && $info->{keyOptional});
+    return { ok => json_false(), error => "No valid $label base URL. Set it in Settings and Save.", models => [] }
         unless length $base_url;
     my $res = curl_json({
         method  => 'GET',
         url     => "$base_url/models",
-        headers => [ "Authorization: Bearer $key" ],
+        headers => [ oai_auth_headers($key, $info) ],
         timeout => 15,
     });
     return { ok => json_false(), error => $res->{error} || "$label API error", models => [] }
@@ -1240,7 +1308,7 @@ sub ensure_starter_note {
     return if -d $CUSTOM_NOTES;
     make_path($CUSTOM_NOTES);
     my $starter = <<'MD';
-# Soda Desktop — AI Dev OS Notes
+# Soda-Desktop - AI Dev Dashboard Notes
 
 Welcome! This folder (`~/Documents/Claude/AI-Dev-OS-Notes/`) holds custom notes created inside Soda Desktop.
 
@@ -1403,7 +1471,7 @@ sub handle {
         if $m eq 'GET' && $p eq '/ai-os.js';
 
     # Check if this request belongs to SodaAI
-    return 0 unless $p =~ m{^/api/(?:ai|ollama|gemini|muse|grok|hermes|device|notes|files|shell|settings|jobs)(?:/|$)};
+    return 0 unless $p =~ m{^/api/(?:ai|ollama|gemini|muse|grok|openai|deepseek|copilot|hermes|device|notes|files|shell|settings|jobs)(?:/|$)};
 
     # Require per-boot X-SD-Token on ALL AI OS API endpoints (read & write)
     unless (($r->{headers}{'x-sd-token'} // '') eq $token) {
@@ -1446,7 +1514,7 @@ sub handle {
         if (ref $body->{hermes} eq 'HASH') {
             my $h = $body->{hermes};
             $cfg->{hermes}{endpointMode} = $h->{endpointMode}
-                if defined $h->{endpointMode} && $h->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|custom)$/;
+                if defined $h->{endpointMode} && $h->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|openai|deepseek|copilot|custom)$/;
             if (exists $h->{customBaseUrl}) {
                 my $raw = $h->{customBaseUrl} // ''; $raw =~ s/^\s+|\s+$//g;
                 $cfg->{hermes}{customBaseUrl} = length($raw) ? (normalize_http_url($raw) || $cfg->{hermes}{customBaseUrl}) : '';
@@ -1483,7 +1551,7 @@ sub handle {
             $cfg->{gemini}{temperature} = 0 + $g->{temperature} if defined $g->{temperature} && $g->{temperature} =~ /^\d+(?:\.\d+)?$/ && $g->{temperature} <= 2;
             $cfg->{gemini}{systemPrompt} = $g->{systemPrompt} if defined $g->{systemPrompt};
         }
-        for my $prov (qw(muse grok)) {
+        for my $prov (qw(muse grok openai deepseek copilot)) {
             next unless ref $body->{$prov} eq 'HASH';
             my $pv = $body->{$prov};
             if ($pv->{clearKey}) {
@@ -1730,7 +1798,7 @@ SH
     }
     if ($m eq 'POST' && $p eq '/api/hermes/configure') {
         $cfg->{hermes}{endpointMode} = $body->{endpointMode}
-            if defined $body->{endpointMode} && $body->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|custom)$/;
+            if defined $body->{endpointMode} && $body->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|openai|deepseek|copilot|custom)$/;
         if (exists $body->{customBaseUrl}) {
             my $raw = $body->{customBaseUrl} // ''; $raw =~ s/^\s+|\s+$//g;
             $cfg->{hermes}{customBaseUrl} = length($raw) ? (normalize_http_url($raw) || $cfg->{hermes}{customBaseUrl}) : '';
@@ -2081,6 +2149,33 @@ SH
         $send_json->($fh, 200, openai_compat_list_models($cfg->{grok}{baseUrl} // 'https://api.x.ai/v1', $cfg->{grok}{apiKey} // '', 'xAI Grok'));
         return 1;
     }
+    if ($m eq 'GET' && $p =~ m{^/api/(openai|deepseek|copilot)/models$}) {
+        my $pv = $1;
+        my $i  = oai_compat_info($pv);
+        $send_json->($fh, 200, openai_compat_list_models($cfg->{$pv}{baseUrl} // $i->{baseUrl}, $cfg->{$pv}{apiKey} // '', $i->{label}, $i));
+        return 1;
+    }
+
+    # --- Open a provider's web page in the default browser (fixed list only) ---
+    if ($m eq 'POST' && $p eq '/api/ai/open-web') {
+        my %web = (
+            openai   => 'https://chatgpt.com/',
+            deepseek => 'https://chat.deepseek.com/',
+            copilot  => 'https://copilot.microsoft.com/',
+        );
+        my $site = $body->{site} // '';
+        my $url  = $web{$site};
+        unless ($url) {
+            $send_json->($fh, 400, { ok => json_false(), error => 'Unknown site' });
+            return 1;
+        }
+        if (fork() == 0) {
+            open(STDIN, '<', '/dev/null'); open(STDOUT, '>', '/dev/null'); open(STDERR, '>', '/dev/null');
+            exec('/usr/bin/open', $url) or _exit(127);
+        }
+        $send_json->($fh, 200, { ok => json_true(), message => "Opening $url in your browser" });
+        return 1;
+    }
 
     # --- Unified AI Chat (async job) ---
     if ($m eq 'POST' && $p eq '/api/ai/chat') {
@@ -2089,6 +2184,7 @@ SH
             $provider eq 'gemini' ? $cfg->{gemini}{model} :
             $provider eq 'muse'   ? $cfg->{muse}{model} :
             $provider eq 'grok'   ? $cfg->{grok}{model} :
+            $provider =~ /^(?:openai|deepseek|copilot)$/ ? ($cfg->{$provider}{model} // oai_compat_info($provider)->{model}) :
             $cfg->{ollama}{defaultModel}
         );
         my $messages = ref $body->{messages} eq 'ARRAY' ? $body->{messages} : [];
@@ -2154,14 +2250,17 @@ SH
                 return { status => 'done', reply => $reply, provider => $provider, model => $model };
             }
 
-            if ($provider eq 'muse' || $provider eq 'grok') {
-                my $label = $provider eq 'muse' ? 'Meta Muse' : 'xAI Grok';
+            if ($provider =~ /^(?:muse|grok|openai|deepseek|copilot)$/) {
+                my $info  = oai_compat_info($provider);
+                my $label = $info->{label};
                 my $key   = $cfg->{$provider}{apiKey} // '';
-                my $base  = normalize_http_url($cfg->{$provider}{baseUrl} // ($provider eq 'muse' ? 'https://api.meta.ai/v1' : 'https://api.x.ai/v1'));
+                my $base  = normalize_http_url($cfg->{$provider}{baseUrl} // $info->{baseUrl});
                 return { status => 'error', error => "No $label API key configured. Open Settings to add your key." }
-                    unless length $key;
-                return { status => 'error', error => "Invalid $label base URL." }
+                    unless length($key) || $info->{keyOptional};
+                return { status => 'error', error => "No valid $label base URL. Open Settings to set it." }
                     unless length $base;
+                return { status => 'error', error => "No $label model set. Pick one in AI Studio or Settings." }
+                    unless length($model // '');
                 my @omsgs;
                 push @omsgs, { role => 'system', content => $system } if length $system;
                 for my $msg (@$messages) {
@@ -2176,10 +2275,11 @@ SH
                     temperature => 0 + ($cfg->{$provider}{temperature} // 0.4),
                     stream      => json_false(),
                 };
+                delete $req->{temperature} if $info->{noTemperature};
                 my $res = curl_json({
                     method     => 'POST',
                     url        => "$base/chat/completions",
-                    headers    => [ 'Content-Type: application/json', "Authorization: Bearer $key" ],
+                    headers    => [ 'Content-Type: application/json', oai_auth_headers($key, $info) ],
                     body_bytes => $J->encode($req),
                     timeout    => 120,
                 });
