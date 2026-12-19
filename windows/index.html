@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soda Desktop</title>
+<script>
+/* Theme: auto (follows Windows) / light / dark, applied before the page paints. */
+(function(){var m="auto";try{m=localStorage.getItem("sdw.theme")||"auto"}catch(e){}
+if(!/^(auto|light|dark)$/.test(m))m="auto";
+var d=m==="auto"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):m;
+var r=document.documentElement;r.setAttribute("data-theme",d);r.setAttribute("data-theme-mode",m);})();
+</script>
+<style>
+:root{color-scheme:dark;--bg:#06080e;--g1:#1d1546;--g2:#06303f;--panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.075);
+--line:rgba(255,255,255,.08);--txt:#e8ecf4;--mut:#8b94a8;--acc:#7c5cff;--acc2:#22d3ee;--ok:#22c55e;--info:#60a5fa;--warn:#f59e0b;--bad:#ef4444;
+--ok-txt:#9be8b5;--warn-txt:#fcd38d;--bad-txt:#fca5a5;--input:rgba(12,16,30,.88);--card:#10152a;--toast:#141a2b;--ico1:#2a2f48;--ico2:#171c2c;
+--ico-txt:#b8c0d6;--dot:#454c5e;--shadow:rgba(0,0,0,.45);--overlay:rgba(0,0,0,.55);--chip-txt:#cfd6e6;--track:rgba(255,255,255,.08);--hover:rgba(255,255,255,.075)}
+html[data-theme="light"]{color-scheme:light;--bg:#f3f5fa;--g1:#e8e2ff;--g2:#d6f1f7;--panel:#ffffff;--panel2:#eef1f7;--line:rgba(15,23,42,.12);
+--txt:#141a2b;--mut:#5b6478;--acc:#6d4aff;--acc2:#0891b2;--ok:#16a34a;--info:#2563eb;--warn:#d97706;--bad:#dc2626;--ok-txt:#15803d;--warn-txt:#b45309;
+--bad-txt:#b91c1c;--input:#ffffff;--card:#ffffff;--toast:#ffffff;--ico1:#eef1f7;--ico2:#e2e7f0;--ico-txt:#475069;--dot:#b6bdcc;--shadow:rgba(15,23,42,.12);
+--overlay:rgba(15,23,42,.35);--chip-txt:#334155;--track:rgba(15,23,42,.08);--hover:#f3f5fa}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;color:var(--txt);overflow:hidden;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+background:radial-gradient(1100px 600px at 8% -12%,var(--g1) 0,transparent 60%),radial-gradient(900px 520px at 108% 6%,var(--g2) 0,transparent 55%),var(--bg)}
+button,input,select{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100vh;padding:18px 28px 10px;gap:12px}
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:220px}
+.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-weight:800;font-size:19px;color:#fff}
+.brand h1{font-size:18px;margin:0}.brand small{color:var(--mut);display:block;font-size:12px}
+.stats{display:flex;gap:10px;flex:1;justify-content:center;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 12px;min-width:118px}
+.stat label{display:block;color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px}
+.stat b{font-size:15px;font-variant-numeric:tabular-nums;font-weight:600}
+.stat b small{color:var(--mut);font-weight:400;font-size:13px}
+.bar{height:4px;background:var(--track);border-radius:3px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .6s}
+.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
+.clock{text-align:right;min-width:160px}.clock b{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.clock span{display:block;color:var(--mut);font-size:12px}
+.hdr{display:flex;gap:6px}
+.iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:10px;width:34px;height:34px;cursor:pointer;color:var(--mut);display:inline-grid;place-items:center;padding:0}
+.iconbtn:hover{color:var(--txt);border-color:var(--acc)}
+.iconbtn svg{width:17px;height:17px;display:block}
+nav{display:flex;gap:5px;align-items:center}
+.navtab{border:1px solid transparent;background:transparent;color:var(--mut);padding:7px 14px;border-radius:10px;cursor:pointer;font-weight:500;display:flex;gap:7px;align-items:center}
+.navtab:hover{color:var(--txt);background:var(--panel)}
+.navtab.on{color:var(--txt);background:var(--panel2);border-color:var(--line)}
+.navtab kbd{font:11px ui-monospace,Consolas,monospace;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.ndot{width:7px;height:7px;border-radius:50%;background:var(--dot)}
+.ndot.ok{background:var(--ok)}.ndot.warn{background:var(--warn)}
+.view{display:none;min-height:0}
+.view.on{display:grid}
+#view-apps{grid-template-rows:auto auto auto auto minmax(0,1fr);gap:12px}
+.cmd{position:relative;max-width:1000px;width:100%;margin:0 auto}
+.cmd input{width:100%;padding:15px 150px 15px 52px;font-size:17px;border-radius:16px;border:1px solid var(--line);background:var(--input);color:var(--txt);outline:none;box-shadow:0 10px 34px var(--shadow)}
+.cmd input:focus{border-color:var(--acc)}
+.cmd .spark{position:absolute;left:19px;top:50%;transform:translateY(-50%);font-size:20px;color:var(--acc)}
+.cmd .hint{position:absolute;right:18px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:12px}
+kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font:11px ui-monospace,Consolas,monospace}
+#answer{max-width:1000px;width:100%;margin:-4px auto 0;min-height:20px;color:var(--chip-txt);text-align:center}
+#answer em{color:var(--acc2);font-style:normal;font-weight:600}
+.insights{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:30px}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--chip-txt)}
+.chip::before{content:"\2726";color:var(--acc2)}
+.chip.warn{border-color:var(--warn)}.chip.warn::before{content:"\25B2";color:var(--warn)}
+.chip.bad{border-color:var(--bad)}.chip.bad::before{content:"\25CF";color:var(--bad)}
+.chip button{border:0;background:var(--panel2);border-radius:999px;padding:2px 9px;cursor:pointer;font-size:12px}
+.chip button:hover{background:var(--acc);color:#fff}
+.toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.filter{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer;font-size:13px}
+.filter:hover{color:var(--txt)}
+.filter.on{background:var(--panel2);color:var(--txt);border-color:var(--acc)}
+.filter span{opacity:.65;margin-left:5px;font-variant-numeric:tabular-nums}
+.sp{flex:1}
+select,.inp{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:6px 10px}
+.inp:focus{outline:none;border-color:var(--acc)}
+main{overflow:auto;padding:0 6px 20px 0;scrollbar-width:thin;min-height:0}
+section h2{font-size:12px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mut);margin:16px 0 10px;display:flex;gap:8px;align-items:center;font-weight:600}
+section h2 .ci{color:var(--acc2);font-size:14px}
+section h2 .cnt{opacity:.8;text-transform:none;letter-spacing:0;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px}
+.tile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:7px;min-height:148px;transition:transform .12s,background .12s,border-color .12s}
+.tile:hover{background:var(--hover);transform:translateY(-2px);border-color:var(--acc)}
+.tile.running{border-color:var(--ok)}
+.tile.hot{border-color:var(--warn)}.tile.heavy{border-color:var(--bad)}
+.ico{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:21px;background:linear-gradient(135deg,var(--ico1),var(--ico2));overflow:hidden;color:var(--ico-txt)}
+.ico img{width:36px;height:36px;display:block;image-rendering:auto}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ver{color:var(--mut);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+.ver b{color:var(--acc2);font-weight:700;font-size:10.5px;letter-spacing:.5px}
+.st{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);margin-top:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dot);flex:none}
+.running .dot{background:var(--ok)}.running .stt{color:var(--ok-txt)}
+.background .dot{background:var(--info)}
+.hot .dot{background:var(--warn)}.hot .stt{color:var(--warn-txt)}
+.heavy .dot{background:var(--bad)}.heavy .stt{color:var(--bad-txt)}
+.meter{display:flex;gap:8px;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.acts{position:absolute;top:10px;right:10px;display:flex;gap:4px;opacity:0;transition:opacity .12s}
+.tile:hover .acts,.tile:focus-within .acts{opacity:1}
+.acts button{border:0;border-radius:8px;background:var(--panel2);width:28px;height:28px;cursor:pointer;font-size:12px}
+.acts button:hover{background:var(--acc);color:#fff}.acts button[data-act=quit]:hover{background:var(--bad)}
+.empty{color:var(--mut);text-align:center;padding:60px 0;font-size:15px}
+/* Local AI */
+#view-ai{grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:14px;align-content:start;overflow:auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.panel h3{margin:0 0 10px;font-size:15px;display:flex;gap:8px;align-items:center}
+.muted{color:var(--mut);font-size:12.5px}
+.big{font-size:22px;font-weight:600;margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:10px;padding:7px 13px;cursor:pointer;font-size:13px;font-weight:500}
+.btn:hover{border-color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.danger:hover{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:4px 9px;font-size:12px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:11.5px;color:var(--chip-txt)}
+.pill.ok{border-color:var(--ok);color:var(--ok-txt)}.pill.warn{border-color:var(--warn);color:var(--warn-txt)}.pill.bad{border-color:var(--bad);color:var(--bad-txt)}
+table.mt{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.mt th{text-align:left;color:var(--mut);font-weight:500;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mt td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mt td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mt td.a{text-align:right;white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.note{border-left:3px solid var(--info);padding:8px 12px;background:var(--panel2);border-radius:0 10px 10px 0;font-size:12.5px;color:var(--chip-txt);margin-top:12px}
+.note.warn{border-left-color:var(--warn)}
+footer{display:flex;justify-content:space-between;gap:16px;color:var(--mut);font-size:12px;padding-top:4px;border-top:1px solid var(--line)}
+footer a{color:var(--acc2);cursor:pointer;text-decoration:none}
+#offline{position:fixed;top:0;left:0;right:0;background:var(--bad);color:#fff;text-align:center;padding:6px;font-size:13px;display:none;z-index:9}
+#toasts{position:fixed;right:24px;bottom:44px;display:flex;flex-direction:column;gap:8px;z-index:8}
+.toast{background:var(--toast);border:1px solid var(--line);border-left:3px solid var(--acc2);padding:10px 14px;border-radius:10px;box-shadow:0 10px 30px var(--shadow)}
+.toast.warn{border-left-color:var(--warn)}.toast.bad{border-left-color:var(--bad)}
+.modal{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;z-index:10}
+.modal.hidden{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(520px,92vw);box-shadow:0 30px 80px var(--shadow)}
+.card h3{margin:0 0 10px}.card ul{max-height:280px;overflow:auto;padding-left:18px;color:var(--chip-txt)}
+.card .row{justify-content:flex-end}
+#gone{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:20;text-align:center}
+#gone.show{display:grid}
+@media (prefers-reduced-motion:no-preference){
+  html.theme-anim,html.theme-anim *{transition:background-color .25s ease,color .25s ease,border-color .25s ease !important}
+}
+#hermes-panel{grid-column:1 / -1}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13px;margin-top:6px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+#view-studio{grid-template-rows:auto minmax(0,1fr) auto;gap:10px;max-width:1100px;width:100%;margin:0 auto}
+.studio-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#chat-log{overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 4px 12px;min-height:0}
+.msg{max-width:88%;padding:11px 14px;border-radius:14px;border:1px solid var(--line);line-height:1.55;overflow-wrap:anywhere}
+.msg.user{align-self:flex-end;background:var(--panel2)}
+.msg.assistant{align-self:flex-start;background:var(--panel)}
+.msg.err{align-self:flex-start;border-color:var(--bad);color:var(--bad-txt)}
+.msg .meta{font-size:11px;color:var(--mut);margin-bottom:4px}
+.msg pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto;font:12.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre}
+.msg code{font:12.5px ui-monospace,Consolas,monospace;background:var(--panel2);padding:1px 4px;border-radius:4px}
+.msg p{margin:0 0 6px}.msg p:last-child{margin:0}
+.compose{display:flex;gap:8px;align-items:flex-end}
+.compose textarea{flex:1;min-height:62px;max-height:200px;resize:vertical;background:var(--input);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--txt);font:inherit}
+.compose textarea:focus{outline:none;border-color:var(--acc)}
+[hidden]{display:none !important}
+#view-notes{grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:12px;min-height:0}
+#view-files{grid-template-columns:minmax(240px,320px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px 12px;min-height:0}
+#files-bar{grid-column:1 / -1}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0;scrollbar-width:thin}
+.li{border:1px solid transparent;background:transparent;border-radius:10px;padding:7px 10px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:1px;color:var(--txt);min-width:0}
+.li:hover{background:var(--panel)}
+.li.on{background:var(--panel2);border-color:var(--acc)}
+.li .t{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .s{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.pane-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.pane-bar b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40ch}
+.editor{flex:1;min-height:0;resize:none;background:var(--input);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--txt);font:13px/1.5 ui-monospace,Consolas,monospace;tab-size:4;white-space:pre;overflow:auto}
+.editor:focus{outline:none;border-color:var(--acc)}
+.md{flex:1;overflow:auto;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;line-height:1.6;overflow-wrap:anywhere}
+.md h2,.md h3,.md h4,.md h5,.md h6{margin:14px 0 6px}
+.md pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto;font:12.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre}
+.md code{font:12.5px ui-monospace,Consolas,monospace;background:var(--panel2);padding:1px 4px;border-radius:4px}
+.md a{color:var(--acc2)}
+#files-crumbs{display:flex;align-items:center;gap:2px;flex-wrap:wrap;min-width:0}
+.crumb{border:0;background:transparent;color:var(--acc2);cursor:pointer;padding:2px 5px;border-radius:6px;font-size:13px}
+.crumb:hover{background:var(--panel)}
+.pill.acc{border-color:var(--acc);color:var(--acc)}
+#view-term{grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:10px;min-height:0}
+#term-out{margin:0;overflow:auto;background:var(--input);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;min-height:0}
+#term-out .tp{color:var(--acc2);font-weight:600}#term-out .te{color:var(--bad-txt)}#term-out .tm{color:var(--mut)}
+#term-in{flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:900px){#view-ai{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="offline">The Soda Desktop service isn't responding. Retrying...</div>
+<div id="app">
+  <header>
+    <div class="brand"><div class="logo">S</div><div><h1>Soda Desktop</h1><small id="greet">Loading...</small></div></div>
+    <div class="stats" id="stats"></div>
+    <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
+    <div class="hdr">
+      <button class="iconbtn" id="btn-theme" title="Theme: Auto" aria-label="Theme: Auto"></button>
+      <button class="iconbtn" id="btn-fs" title="Full screen (F11)" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="iconbtn" id="btn-quit" title="Stop the Soda Desktop service" aria-label="Stop the service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="navtab on" data-tab="apps">Apps <kbd>Ctrl 1</kbd></button>
+    <button class="navtab" data-tab="ai"><i class="ndot" id="ai-dot"></i>Local AI <kbd>Ctrl 2</kbd></button>
+    <button class="navtab" data-tab="studio">AI Studio <kbd>Ctrl 3</kbd></button>
+    <button class="navtab" data-tab="notes">Claude Notes <kbd>Ctrl 4</kbd></button>
+    <button class="navtab" data-tab="files">Files <kbd>Ctrl 5</kbd></button>
+    <button class="navtab" data-tab="term">Terminal <kbd>Ctrl 6</kbd></button>
+  </nav>
+
+  <div class="view on" id="view-apps">
+    <div class="cmd">
+      <span class="spark">&#x2726;</span>
+      <input id="cmd" autofocus autocomplete="off" spellcheck="false" placeholder="Type to search, or ask: &quot;open teams and outlook&quot;, &quot;what's using the most memory?&quot;">
+      <span class="hint"><kbd>Enter</kbd> run &middot; <kbd>Esc</kbd> clear</span>
+    </div>
+    <div id="answer"></div>
+    <div class="insights" id="insights"></div>
+    <div class="toolbar">
+      <div id="filters" style="display:contents"></div>
+      <span class="sp"></span>
+      <select id="sort" title="Sort">
+        <option value="smart">Smart (running first)</option>
+        <option value="name">Name</option>
+        <option value="cpu">CPU</option>
+        <option value="mem">Memory</option>
+        <option value="updated">Recently updated</option>
+        <option value="oldest">Oldest build</option>
+      </select>
+    </div>
+    <main id="main"><div class="empty">Reading the Start menu...</div></main>
+  </div>
+
+  <div class="view" id="view-ai">
+    <div class="panel" id="ai-status"><h3>Local AI</h3><p class="muted">Checking for Ollama...</p></div>
+    <div class="panel" id="hermes-panel"><h3>Hermes Agent</h3><p class="muted">Checking...</p></div>
+    <div class="panel">
+      <h3>Models</h3>
+      <div id="ai-models"><p class="muted">-</p></div>
+      <div class="row">
+        <input class="inp mono" id="pull-name" placeholder="model name, e.g. qwen3.5:4b" style="flex:1;min-width:200px" spellcheck="false">
+        <button class="btn" data-ai="pull-new">Download</button>
+      </div>
+      <div id="ai-jobs"></div>
+      <div class="note">Everything on this tab talks to Ollama on this PC only. Downloading or updating a model fetches it from the Ollama library on ollama.com. Nothing you type in Soda Desktop leaves the PC.</div>
+    </div>
+  </div>
+
+  <div class="view" id="view-studio">
+    <div class="studio-bar">
+      <b>AI Studio</b><span class="muted">Chat with a model running in Ollama on this PC. Nothing you type leaves the PC.</span>
+      <span class="sp"></span>
+      <select id="chat-model" title="Model"></select>
+      <button class="btn" id="chat-new">New chat</button>
+    </div>
+    <div id="chat-log"><p class="muted" id="chat-empty">Pick a model and ask something. On a CPU-only laptop the first reply can take a minute while the model loads.</p></div>
+    <div class="compose">
+      <textarea id="chat-in" placeholder="Ask the local model... (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button class="btn primary" id="chat-send">Send</button>
+    </div>
+  </div>
+
+  <div class="view" id="view-notes">
+    <div class="side">
+      <div class="pane-bar"><input class="inp" id="notes-q" placeholder="Search notes" style="flex:1;min-width:0"><button class="btn sm" id="note-new">New note</button></div>
+      <select id="notes-cat"><option value="">All categories</option></select>
+      <div class="list" id="notes-list"><p class="muted">Reading notes...</p></div>
+      <div class="muted" id="notes-root" style="font-size:11.5px;overflow-wrap:anywhere"></div>
+    </div>
+    <div class="pane">
+      <div class="pane-bar"><b id="note-title">No note open</b><span class="muted" id="note-meta"></span><span class="sp"></span>
+        <button class="btn sm" id="note-edit" disabled>Edit</button><button class="btn sm primary" id="note-save" hidden>Save <kbd>Ctrl S</kbd></button>
+        <button class="btn sm" id="note-ai" disabled>Send to AI Studio</button><button class="btn sm" id="note-reveal" disabled>Show in Explorer</button>
+        <button class="btn sm" id="notes-refresh" title="Read the notes folder again">Refresh</button></div>
+      <div class="md" id="note-view"><p class="muted">Pick a note on the left, or click New note. Notes are the Markdown and text files in your claude folder; new ones go in its AI-Dev-OS-Notes folder.</p></div>
+      <textarea class="editor" id="note-editor" hidden spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="view" id="view-files">
+    <div class="pane-bar" id="files-bar">
+      <select id="files-root" title="Allowed folder"></select>
+      <div id="files-crumbs"></div><span id="files-git"></span><span class="sp"></span>
+      <button class="btn sm" id="files-newfile">New file</button><button class="btn sm" id="files-newdir">New folder</button>
+      <button class="btn sm" id="files-reveal">Show in Explorer</button><button class="btn sm" id="files-refresh">Refresh</button>
+      <button class="btn sm" id="files-config" title="Change which folders Soda Desktop may open">Allowed folders...</button>
+    </div>
+    <div class="side">
+      <input class="inp" id="files-q" placeholder="Filter this folder">
+      <div class="list" id="files-list"><p class="muted">Loading...</p></div>
+    </div>
+    <div class="pane">
+      <div class="pane-bar"><b id="file-title">No file open</b><span class="muted" id="file-meta"></span><span class="sp"></span>
+        <button class="btn sm primary" id="file-save" disabled>Save <kbd>Ctrl S</kbd></button><button class="btn sm" id="file-preview" hidden>Preview</button>
+        <button class="btn sm" id="file-ai" disabled>Attach to AI</button></div>
+      <textarea class="editor" id="file-editor" spellcheck="false" disabled placeholder="Open a text file from the list on the left."></textarea>
+      <div class="md" id="file-view" hidden></div>
+    </div>
+  </div>
+
+  <div class="view" id="view-term">
+    <div class="pane-bar"><b>Terminal</b><span class="muted">Windows PowerShell, runs as you</span><span class="sp"></span>
+      <span class="muted">Folder</span><select id="term-cwd"></select><button class="btn sm" id="term-clear">Clear</button></div>
+    <div class="note warn" id="term-off" hidden>The Terminal is turned off. To turn it on, set "terminal": true in workspace.json (Files &gt; Allowed folders...).</div>
+    <pre id="term-out"></pre>
+    <div class="compose"><input class="inp mono" id="term-in" placeholder="Type a PowerShell command and press Enter (Up/Down for history)" spellcheck="false" autocomplete="off">
+      <button class="btn primary" id="term-run">Run</button><button class="btn danger" id="term-stop" disabled>Stop</button></div>
+    <div class="chips" id="term-chips"></div>
+  </div>
+
+  <footer><span id="foot"></span><span id="foot2"></span></footer>
+</div>
+
+<div id="toasts"></div>
+<div class="modal hidden" id="modal"><div class="card">
+  <h3 id="mTitle"></h3><div id="mBody"></div>
+  <div class="row"><button class="btn" id="mCancel">Cancel</button><button class="btn primary" id="mOk">OK</button></div>
+</div></div>
+<div id="gone"><div><h2 id="goneTitle">Soda Desktop stopped</h2><p class="muted" id="goneText">You can close this window. Double-click Soda Desktop on your Desktop to start it again.</p></div></div>
+
+<script>
+"use strict";
+const TOKEN = "__SD_TOKEN__";
+const OWNER = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let apps = [], byId = {}, sys = {}, filter = "all", sort = "smart", query = "", scannedAt = 0, lastKey = "", polling = false, insightActs = [];
+let AI = null, tab = "apps", stopped = false;
+const noIcon = new Set();
+
+/* ---------- categories (first match wins; tested against the app name) ---------- */
+const CATS = [
+  {id:"ai", label:"AI", icon:"\u2726", re:/chatgpt|claude|openai|anthropic|\bkiro\b|cursor|ollama|lm ?studio|copilot|perplexity|gemini|\bmsty\b|^jan$|gpt4all|windsurf|codeium|whisper|^poe$|granola|^otter|amazon q\b|aws quick|^quick$|\bgrok\b|mistral|deepseek|notebooklm|chatbox|anythingllm|open webui/i},
+  {id:"security", label:"Security", icon:"\u26E8", re:/1password|bitwarden|lastpass|keeper|crowdstrike|falcon|defender|windows security|malwarebytes|globalprotect|cisco secure|anyconnect|secure client|zscaler|okta|wireguard|nordvpn|proton ?vpn|mullvad|sentinel|company portal|intune|software center|yubico|authy|tailscale|cloudflare|netskope|forticlient|beyondtrust|cyberark|bitlocker|credential manager/i},
+  {id:"dev", label:"Developer", icon:"\u2318", re:/visual studio|vs ?code|^code$|terminal|powershell|command prompt|git bash|\bgit\b|docker|postman|insomnia|github|gitkraken|sourcetree|sublime|intellij|pycharm|webstorm|goland|rider|clion|datagrip|android studio|jetbrains|wsl|ubuntu|hyper-v|virtualbox|vmware|wireshark|putty|winscp|filezilla|dbeaver|ssms|sql server|azure data studio|notepad\+\+|python|node\.js/i},
+  {id:"browser", label:"Browsers", icon:"\u25CE", re:/chrome|firefox|\bedge\b|brave|^arc$|opera|vivaldi|chromium|duckduckgo|tor browser/i},
+  {id:"comms", label:"Communication", icon:"\u2709", re:/teams|slack|zoom|outlook|^mail$|webex|discord|whatsapp|signal|telegram|skype|thunderbird|ringcentral|goto|chime|^phone link$|jabber/i},
+  {id:"work", label:"Productivity", icon:"\u25A4", re:/^word$|^excel$|^powerpoint$|^onenote|^access$|^publisher$|^project$|^visio|microsoft 365|office|onedrive|sharepoint|^to do$|planner|notion|obsidian|evernote|todoist|trello|asana|miro|lucid|clickup|airtable|acrobat|adobe reader|pdf|^notepad$|wordpad|sticky notes|^calendar$|^people$|calculator|^clock$|^maps$|^weather$|^news$|dropbox|google drive|loom|whiteboard|power bi|loop|clipchamp/i},
+  {id:"media", label:"Creative & Media", icon:"\u266B", re:/spotify|vlc|media player|^photos$|camera|paint|snipping tool|adobe|photoshop|illustrator|premiere|lightroom|figma|affinity|davinci|capcut|\bobs\b|audacity|handbrake|kindle|movies|music|sound recorder|gimp|inkscape|blender/i},
+  {id:"util", label:"Utilities", icon:"\u2699", re:/settings|control panel|task manager|file explorer|^explorer$|registry|event viewer|services|disk|device manager|system|remote desktop|quick assist|resource monitor|performance monitor|character map|magnifier|narrator|on-screen keyboard|^run$|windows tools|computer management|7-zip|winrar|powertoys|everything|^store$|microsoft store|get help|tips|feedback hub|print|scan|recovery|backup|bluetooth|^mobile devices$/i},
+  {id:"other", label:"Other", icon:"\u2022", re:null},
+];
+const LABEL = Object.fromEntries([["all","All"],["running","Running"],["stopped","Not running"],["stale","Outdated"],...CATS.map(c=>[c.id,c.label])]);
+function classify(a){
+  for (const c of CATS) if (c.re && c.re.test(a.name)) return c.id;
+  return a.location === "system" ? "util" : "other";
+}
+const STALE_SECS = 2 * 365 * 86400;
+const isStale = a => (a.location === "applications" || a.location === "user") && a.updated && (Date.now()/1000 - a.updated) > STALE_SECS;
+
+/* ---------- formatting ---------- */
+const fmtMB = mb => mb >= 1024 ? (mb/1024).toFixed(1) + " GB" : Math.round(mb) + " MB";
+const fmtBytes = b => b >= 1e12 ? (b/1e12).toFixed(2)+" TB" : b >= 1e9 ? (b/1e9).toFixed(b >= 1e10 ? 0 : 1)+" GB" : (b/1e6).toFixed(0)+" MB";
+function fmtUptime(s){ const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; }
+function since(ts){ if(!ts) return ""; const d=(Date.now()/1000-ts)/86400;
+  return d < 1 ? "Built today" : d < 30 ? `Built ${Math.round(d)}d ago` : d < 365 ? `Built ${Math.round(d/30)}mo ago` : `Built ${(d/365).toFixed(1)}y ago`; }
+function health(a){ const s=a.status; if(s.state==="stopped") return "stopped"; if(s.cpu>=80) return "hot"; if(s.memMB>=2048) return "heavy"; return s.state; }
+const STATUS_TEXT = {stopped:"Not running", running:"Running", background:"Background only", hot:"High CPU", heavy:"High memory"};
+const rank = a => a.status.state === "running" ? 2 : a.status.state === "background" ? 1 : 0;
+const running = () => apps.filter(a => a.status.state !== "stopped");
+
+/* ---------- never bulk-close the window you're looking at, File Explorer or security tools ---------- */
+const UA = navigator.userAgent;
+const HOST_BROWSER = /Edg\//.test(UA) ? "Microsoft Edge" : /Chrome\//.test(UA) ? "Google Chrome" : "";
+const isProtected = a => a.name === HOST_BROWSER || /^(file explorer|windows explorer)$/i.test(a.name) || a.cat === "security";
+
+/* ---------- fuzzy matching ---------- */
+const ALIASES = {vscode:"visual studio code","vs code":"visual studio code",code:"visual studio code",chrome:"google chrome",
+  teams:"microsoft teams",edge:"microsoft edge",gpt:"chatgpt",openai:"chatgpt",settings:"settings",explorer:"file explorer",
+  files:"file explorer",cmd:"command prompt",ps:"windows powershell",powershell:"windows powershell",taskmgr:"task manager",
+  "task manager":"task manager",snip:"snipping tool",calc:"calculator",ppt:"powerpoint",store:"microsoft store"};
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function subseq(q, s){ let i=0; for (const ch of s){ if (ch===q[i]) i++; if (i===q.length) return true; } return false; }
+function score(raw, a){
+  const q = norm(raw); if (!q) return 0;
+  const n = norm(a.name), cq = q.replace(/ /g,""), cn = n.replace(/ /g,"");
+  if (ALIASES[q] && n === norm(ALIASES[q])) return 120;
+  if (n === q) return 100;
+  if (n.startsWith(q)) return 85;
+  if (n.split(" ").some(w => w.startsWith(q))) return 70;
+  if (n.includes(q)) return 60;
+  if (cn.includes(cq)) return 55;
+  if (cq.length >= 3 && subseq(cq, cn)) return 20;
+  return 0;
+}
+function findApp(q){
+  let best = null, bs = 0;
+  for (const a of apps){
+    const s = score(q, a);
+    if (s > bs || (s === bs && s > 0 && best && (rank(a) > rank(best) || (rank(a) === rank(best) && a.name.length < best.name.length)))) { bs = s; best = a; }
+  }
+  return bs >= 40 ? best : null;
+}
+const splitNames = s => s.split(/\s*(?:,|&|\+|\band\b|\bthen\b)\s*/i).map(x => x.trim()).filter(Boolean);
+
+/* ---------- API ---------- */
+async function getJSON(url){
+  const r = await fetch(url, {cache:"no-store", headers:{"X-SD-Token":TOKEN}});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function post(path, body){
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json","X-SD-Token":TOKEN}, body:JSON.stringify(body || {})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && !j.message) j.message = "HTTP " + r.status;
+  return j;
+}
+async function act(action, a, quiet){
+  try {
+    const j = await post("/api/" + action, {id:a.id});
+    if (!quiet) toast(j.message || action, j.ok ? "" : "warn");
+    setTimeout(pollStatus, 1500); setTimeout(pollStatus, 4000);
+    return j;
+  } catch (e) { toast("The Soda Desktop service isn't responding", "bad"); }
+}
+async function loadApps(refresh){
+  try {
+    const j = await getJSON("/api/apps" + (refresh ? "?refresh=1" : ""));
+    apps = (j.apps || []).map(a => ({...a, cat: classify(a)}));
+    byId = Object.fromEntries(apps.map(a => [a.id, a]));
+    sys = j.system || {}; scannedAt = j.scannedAt; lastKey = "";
+    setOnline(true); renderAll();
+  } catch (e) { setOnline(false); }
+}
+async function pollStatus(){
+  if (polling || stopped) return; polling = true;
+  try {
+    const j = await getJSON("/api/status");
+    for (const [id, s] of Object.entries(j.statuses || {})) if (byId[id]) byId[id].status = s;
+    sys = j.system || sys;
+    setOnline(true);
+    if (j.count !== apps.length || j.scannedAt !== scannedAt) await loadApps(false); else renderAll();
+  } catch (e) { setOnline(false); }
+  polling = false;
+}
+function setOnline(ok){ if (!stopped) $("#offline").style.display = ok ? "none" : "block"; }
+
+/* ---------- Apps view ---------- */
+function visible(){
+  let l = apps;
+  if (filter === "running") l = l.filter(a => a.status.state !== "stopped");
+  else if (filter === "stopped") l = l.filter(a => a.status.state === "stopped");
+  else if (filter === "stale") l = l.filter(isStale);
+  else if (filter !== "all") l = l.filter(a => a.cat === filter);
+  if (query) return l.map(a => [a, score(query, a)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1] || rank(y[0]) - rank(x[0])).map(x => x[0]);
+  const c = [...l];
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  if (sort === "cpu") c.sort((a, b) => b.status.cpu - a.status.cpu || byName(a, b));
+  else if (sort === "mem") c.sort((a, b) => b.status.memMB - a.status.memMB || byName(a, b));
+  else if (sort === "updated") c.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  else if (sort === "oldest") c.sort((a, b) => (a.updated || 9e12) - (b.updated || 9e12));
+  else if (sort === "name") c.sort(byName);
+  else c.sort((a, b) => rank(b) - rank(a) || byName(a, b));
+  return c;
+}
+function iconHtml(a){
+  const letter = esc((a.name.match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase());
+  if (a.kind !== "exe" || noIcon.has(a.id)) return letter;
+  return `<img loading="lazy" alt="" src="/api/icon?id=${a.id}&t=${TOKEN}" data-id="${a.id}" data-fb="${letter}">`;
+}
+function meterHtml(a){
+  const s = a.status;
+  return s.state !== "stopped"
+    ? `<span>CPU ${s.cpu.toFixed(s.cpu < 10 ? 1 : 0)}%</span><span>${fmtMB(s.memMB)}</span><span>${s.procs} proc</span>`
+    : `<span>${a.kind === "store" ? "Store app" : since(a.updated)}</span>`;
+}
+function actsHtml(a){
+  return `<button data-act="launch" title="${a.status.state === "running" ? "Open / switch to" : "Open"}">&#9654;</button>` +
+    (a.status.state === "running" ? `<button data-act="quit" title="Close">&#9632;</button>` : "") +
+    (a.kind === "exe" ? `<button data-act="reveal" title="Show in File Explorer">&#8981;</button>` : "");
+}
+function tile(a){
+  const tag = a.cat === "ai" ? " &middot; <b>AI</b>" : "";
+  return `<div class="tile ${health(a)}" data-id="${a.id}" title="${esc(a.exe || a.name)}" tabindex="0">
+    <div class="ico">${iconHtml(a)}</div>
+    <div><div class="name">${esc(a.name)}</div><div class="ver">${a.version ? "v" + esc(a.version) : "&nbsp;"}${tag}</div></div>
+    <div class="st"><i class="dot"></i><span class="stt">${STATUS_TEXT[health(a)]}</span></div>
+    <div class="meter">${meterHtml(a)}</div>
+    <div class="acts">${actsHtml(a)}</div></div>`;
+}
+function render(){
+  const main = $("#main");
+  if (!apps.length) { main.innerHTML = `<div class="empty">Reading the Start menu...</div>`; lastKey = ""; return; }
+  const list = visible();
+  const key = [filter, sort, query, list.map(a => a.id + rank(a)).join(",")].join("|");
+  if (key === lastKey) { patch(list); return; }
+  lastKey = key;
+  if (!list.length) { main.innerHTML = `<div class="empty">No apps match${query ? ` &ldquo;${esc(query)}&rdquo;` : ""}.</div>`; return; }
+  let html = "";
+  if (filter === "all" && !query && sort === "smart") {
+    for (const c of CATS) {
+      const g = list.filter(a => a.cat === c.id); if (!g.length) continue;
+      const r = g.filter(a => a.status.state !== "stopped").length;
+      html += `<section><h2><span class="ci">${c.icon}</span>${c.label}<span class="cnt">${g.length} installed &middot; ${r} running</span></h2><div class="grid">${g.map(tile).join("")}</div></section>`;
+    }
+  } else {
+    const title = query ? `Results for &ldquo;${esc(query)}&rdquo;` : LABEL[filter];
+    html = `<section><h2>${title}<span class="cnt">${list.length}</span></h2><div class="grid">${list.map(tile).join("")}</div></section>`;
+  }
+  const top = main.scrollTop; main.innerHTML = html; main.scrollTop = top;
+}
+function patch(list){
+  for (const a of list) {
+    const el = document.querySelector(`.tile[data-id="${a.id}"]`); if (!el) continue;
+    const h = health(a);
+    el.className = "tile " + h;
+    el.querySelector(".stt").textContent = STATUS_TEXT[h];
+    const m = meterHtml(a); const me = el.querySelector(".meter"); if (me.innerHTML !== m) me.innerHTML = m;
+    const ac = actsHtml(a); const ae = el.querySelector(".acts"); if (ae.innerHTML !== ac) ae.innerHTML = ac;
+  }
+}
+function renderFilters(){
+  const count = f => f === "all" ? apps.length : f === "running" ? running().length : f === "stale" ? apps.filter(isStale).length : apps.filter(a => a.cat === f).length;
+  const ids = ["all", "running", ...CATS.map(c => c.id), "stale"].filter(f => ["all","running"].includes(f) || count(f) > 0);
+  $("#filters").innerHTML = ids.map(f => `<button class="filter${f === filter ? " on" : ""}" data-f="${f}">${LABEL[f]}<span>${count(f)}</span></button>`).join("");
+}
+function stat(label, value, pct){
+  const cls = pct >= 90 ? "bad" : pct >= 75 ? "warn" : "";
+  return `<div class="stat"><label>${label}</label><b>${value}</b>${pct != null ? `<div class="bar"><i class="${cls}" style="width:${Math.min(100, Math.max(0, pct)).toFixed(0)}%"></i></div>` : ""}</div>`;
+}
+function renderSys(){
+  const s = sys; if (!s || !s.cpus) return;
+  const memPct = s.memTotal ? s.memUsed / s.memTotal * 100 : null;
+  const diskPct = s.diskTotal ? (1 - s.diskFree / s.diskTotal) * 100 : null;
+  let h = stat("Apps running", `${apps.filter(a => a.status.state === "running").length} <small>/ ${apps.length}</small>`);
+  h += stat("CPU", s.cpuPct == null ? "&hellip;" : s.cpuPct.toFixed(0) + "%", s.cpuPct == null ? 0 : s.cpuPct);
+  if (memPct != null) h += stat("Memory", `${fmtBytes(s.memUsed)} / ${fmtBytes(s.memTotal)}`, memPct);
+  if (diskPct != null) h += stat("Disk free", fmtBytes(s.diskFree), diskPct);
+  if (s.battery != null) h += stat("Battery", `${s.battery}%${s.charging ? " &#9889;" : ""}`, 100 - s.battery);
+  if (s.uptime) h += stat("Uptime", fmtUptime(s.uptime));
+  $("#stats").innerHTML = h;
+}
+function buildInsights(){
+  const out = [], run = running();
+  const heavy = [...run].sort((a, b) => b.status.memMB - a.status.memMB)[0];
+  if (sys.memTotal) {
+    const pct = sys.memUsed / sys.memTotal * 100;
+    if (pct >= 85) out.push({lvl:"bad", t:`Memory is ${pct.toFixed(0)}% used${heavy ? `. ${heavy.name} is the largest at ${fmtMB(heavy.status.memMB)}` : ""}`,
+      act: heavy && heavy.status.state === "running" && !isProtected(heavy) ? {label:"Close " + heavy.name, fn:() => confirmQuit([heavy], heavy.name)} : null});
+  }
+  run.filter(a => a.status.cpu >= 80).sort((a, b) => b.status.cpu - a.status.cpu).slice(0, 2).forEach(a =>
+    out.push({lvl:"warn", t:`${a.name} is busy at ${a.status.cpu.toFixed(0)}% CPU`, act: a.status.state === "running" && !isProtected(a) ? {label:"Close", fn:() => confirmQuit([a], a.name)} : null}));
+  if (heavy && heavy.status.memMB >= 1536 && !out.some(o => o.t.includes(heavy.name)))
+    out.push({lvl:"warn", t:`${heavy.name} is using ${fmtMB(heavy.status.memMB)} across ${heavy.status.procs} processes`});
+  if (HM && HM.installed && !HM.configured) out.push({lvl:"warn", t:"Hermes Agent isn't set up to use Ollama on this PC yet", act:{label:"Set up", fn:() => setTab("ai")}});
+  if (AI && AI.reachable) out.push({lvl:"", t:`Local AI: Ollama ${AI.version}, ${(AI.models || []).length} model(s)${(AI.running || []).length ? `, ${AI.running.length} loaded` : ""}`, act:{label:"Open", fn:() => setTab("ai")}});
+  else if (AI && AI.installed) out.push({lvl:"warn", t:"Ollama is installed but not running", act:{label:"Local AI", fn:() => setTab("ai")}});
+  if (sys.battery != null && sys.battery <= 20 && !sys.charging) out.push({lvl:"bad", t:`Battery at ${sys.battery}%. Plug in.`});
+  if (sys.diskTotal && sys.diskFree / sys.diskTotal < 0.1) out.push({lvl:"warn", t:`Only ${fmtBytes(sys.diskFree)} of disk left`});
+  const stale = apps.filter(isStale);
+  if (stale.length) out.push({lvl:"", t:`${stale.length} installed app${stale.length > 1 ? "s" : ""} built 2+ years ago. Check they're still patched.`, act:{label:"Review", fn:() => setFilter("stale")}});
+  return out.slice(0, 5);
+}
+function renderInsights(){
+  insightActs = [];
+  $("#insights").innerHTML = buildInsights().map(i => {
+    let b = ""; if (i.act) { insightActs.push(i.act.fn); b = `<button data-i="${insightActs.length - 1}">${esc(i.act.label)}</button>`; }
+    return `<div class="chip ${i.lvl}">${esc(i.t)}${b}</div>`;
+  }).join("");
+}
+function renderFooter(){
+  const t = scannedAt ? new Date(scannedAt * 1000).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "-";
+  $("#foot").innerHTML = `${apps.length} apps on ${esc(sys.host || "this PC")} &middot; scanned ${t} &middot; <a id="rescan">Rescan</a>`;
+  $("#foot2").textContent = "Local only: nothing leaves this PC \u00b7 F11 toggles full screen";
+}
+function renderAll(){ renderSys(); renderFilters(); render(); renderInsights(); renderFooter(); }
+function setFilter(f){ setTab("apps"); filter = f; renderFilters(); render(); }
+function setSort(s){ sort = s; $("#sort").value = s; render(); }
+
+/* ---------- UI helpers ---------- */
+function say(html){ $("#answer").innerHTML = html || ""; }
+function toast(msg, lvl){ const d = document.createElement("div"); d.className = "toast " + (lvl || ""); d.textContent = msg; $("#toasts").appendChild(d); setTimeout(() => d.remove(), 4000); }
+let modalResolve = null;
+function ask(title, bodyHtml, okLabel, danger){
+  $("#mTitle").textContent = title;
+  $("#mBody").innerHTML = bodyHtml || "";
+  const ok = $("#mOk"); ok.textContent = okLabel || "OK"; ok.className = "btn " + (danger ? "danger" : "primary");
+  $("#modal").classList.remove("hidden"); ok.focus();
+  return new Promise(res => { modalResolve = res; });
+}
+function closeModal(v){ $("#modal").classList.add("hidden"); if (modalResolve) { const r = modalResolve; modalResolve = null; r(v); } }
+$("#mOk").onclick = () => closeModal(true);
+$("#mCancel").onclick = () => closeModal(false);
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(false); });
+async function confirmQuit(list, label){
+  if (!list.length) return say(`Nothing to close${label ? " (" + esc(label) + ")" : ""}.`);
+  const body = `<ul>${list.map(a => `<li>${esc(a.name)}: ${fmtMB(a.status.memMB)}, ${a.status.cpu.toFixed(0)}% CPU</li>`).join("")}</ul><p class="muted">Apps close normally, so they can still ask you to save.</p>`;
+  if (!(await ask(`Close ${list.length} app${list.length > 1 ? "s" : ""}?`, body, "Close", true))) return;
+  for (const a of list) await act("quit", a, true);
+  toast(`Asked ${list.length} app${list.length > 1 ? "s" : ""} to close`); say("");
+}
+
+/* ---------- command bar (local rules; nothing is sent anywhere) ---------- */
+const HELP = `Try <em>open teams and outlook</em> &middot; <em>close zoom</em> &middot; <em>close apps over 1 GB</em> &middot; <em>close idle apps</em> &middot; <em>what's using the most cpu?</em> &middot; <em>is teams running?</em> &middot; <em>show ai apps</em> &middot; <em>where is code</em> &middot; <em>local ai</em> &middot; <em>rescan</em>`;
+function catFromWord(w){
+  w = norm(w).replace(/\b(apps?|applications?|the|my|all)\b/g, "").trim();
+  const map = {running:"running",open:"running",active:"running",stopped:"stopped",closed:"stopped","not running":"stopped",
+    ai:"ai",llm:"ai",dev:"dev",developer:"dev",code:"dev",coding:"dev",browser:"browser",browsers:"browser",web:"browser",
+    chat:"comms",comms:"comms",communication:"comms",email:"comms",productivity:"work",office:"work",work:"work",
+    security:"security",vpn:"security",media:"media",creative:"media",design:"media",music:"media",video:"media",
+    utilities:"util",utility:"util",tools:"util",system:"util",other:"other",old:"stale",stale:"stale",outdated:"stale","":"all",everything:"all"};
+  return map[w] ?? null;
+}
+async function launchMany(s){
+  const found = [], missing = [];
+  for (const n of splitNames(s)) { const a = findApp(n); a ? (found.includes(a) || found.push(a)) : missing.push(n); }
+  for (const a of found) await act("launch", a, true);
+  let msg = found.length ? `Opening <em>${found.map(a => esc(a.name)).join("</em>, <em>")}</em>.` : "";
+  if (missing.length) msg += ` Couldn't find ${missing.map(m => "&ldquo;" + esc(m) + "&rdquo;").join(", ")}.`;
+  say(msg.trim());
+}
+function quitCmd(rest){
+  let m;
+  const candidates = () => running().filter(a => a.status.state === "running" && !isProtected(a));
+  if ((m = rest.match(/(?:over|above|more than|>)\s*([\d.]+)\s*(gb|g|mb|m)\b/)))
+    { const mb = parseFloat(m[1]) * (m[2][0] === "g" ? 1024 : 1); return confirmQuit(candidates().filter(a => a.status.memMB >= mb), `over ${m[1]} ${m[2].toUpperCase()}`); }
+  if ((m = rest.match(/(?:over|above|more than|>)\s*([\d.]+)\s*%/)))
+    return confirmQuit(candidates().filter(a => a.status.cpu >= parseFloat(m[1])), `over ${m[1]}% CPU`);
+  if (/\b(idle|unused)\b/.test(rest)) return confirmQuit(candidates().filter(a => a.status.cpu < 0.5), "idle");
+  if (/^(everything|all|every app)/.test(rest)) {
+    const ex = rest.match(/\b(?:except|but)\s+(.+)$/); const keep = ex ? splitNames(ex[1]).map(findApp).filter(Boolean) : [];
+    return confirmQuit(candidates().filter(a => !keep.includes(a)), "all running apps");
+  }
+  const targets = [], missing = [];
+  for (const n of splitNames(rest)) { const a = findApp(n); a ? targets.push(a) : missing.push(n); }
+  const live = targets.filter(a => a.status.state === "running"), idle = targets.filter(a => a.status.state !== "running");
+  live.forEach(a => act("quit", a, true));
+  say([live.length ? `Closing <em>${live.map(a => esc(a.name)).join("</em>, <em>")}</em>.` : "",
+       idle.length ? `${idle.map(a => esc(a.name)).join(", ")} ${idle.length > 1 ? "aren't" : "isn't"} open.` : "",
+       missing.length ? `Couldn't find ${missing.map(x => "&ldquo;" + esc(x) + "&rdquo;").join(", ")}.` : ""].join(" ").trim());
+}
+function topBy(k){
+  const r = running().sort((a, b) => k === "cpu" ? b.status.cpu - a.status.cpu : b.status.memMB - a.status.memMB).slice(0, 3);
+  filter = "running"; setSort(k); renderFilters();
+  if (!r.length) return say("Nothing is running.");
+  say(`Top ${k === "cpu" ? "CPU" : "memory"}: ` + r.map(a => `<em>${esc(a.name)}</em> ${k === "cpu" ? a.status.cpu.toFixed(0) + "%" : fmtMB(a.status.memMB)}`).join(" &middot; "));
+}
+function statusOf(n){
+  const a = findApp(n); if (!a) return say(`&ldquo;${esc(n)}&rdquo; isn't in the Start menu.`);
+  const s = a.status;
+  if (s.state === "stopped") return say(`<em>${esc(a.name)}</em> ${a.version ? "v" + esc(a.version) + " " : ""}is installed but not running.`);
+  say(`<em>${esc(a.name)}</em> is ${s.state === "running" ? "running" : "running in the background only"}: ${s.cpu.toFixed(1)}% CPU, ${fmtMB(s.memMB)}, ${s.procs} process${s.procs > 1 ? "es" : ""}.`);
+}
+async function rescan(){ say("Rescanning the Start menu..."); await loadApps(true); say(`Found <em>${apps.length}</em> apps.`); }
+function runCmd(raw){
+  const c = raw.trim().toLowerCase().replace(/[?.!]+$/, "").replace(/^(please|can you|could you|hey|ok)\s+/, "");
+  let m;
+  if (!c) return;
+  if (/^(help|\?|what can you do|commands)/.test(c)) return say(HELP);
+  if (/^(rescan|refresh|reload)\b/.test(c)) return rescan();
+  if (/^(local ai|ollama|models?|ai tab|hermes)$/.test(c)) { setTab("ai"); return say(""); }
+  if (/^(ai studio|studio|chat)$/.test(c)) { setTab("studio"); return say(""); }
+  if (/^(notes|claude notes)$/.test(c)) { setTab("notes"); return say(""); }
+  if (/^(files|file explorer tab)$/.test(c)) { setTab("files"); return say(""); }
+  if (/^(terminal|shell|console)$/.test(c)) { setTab("term"); return say(""); }
+  if ((m = c.match(/^(?:open|launch|start|run|focus|switch to|go to|bring up)\s+(.+)$/))) return launchMany(m[1]);
+  if ((m = c.match(/^(?:reveal|where is|where's|locate)\s+(.+)$/))) { const a = findApp(m[1]); return a ? act("reveal", a) : say(`Couldn't find &ldquo;${esc(m[1])}&rdquo;.`); }
+  if ((m = c.match(/^(?:quit|close|stop|exit|kill|shut down)\s+(.+)$/))) return quitCmd(m[1]);
+  if (/\b(cpu|processor)\b/.test(c)) return topBy("cpu");
+  if (/\b(memory|ram|mem)\b/.test(c)) return topBy("mem");
+  if (/how many/.test(c)) return say(`<em>${apps.filter(a => a.status.state === "running").length}</em> apps running &middot; ${apps.length} installed.`);
+  if ((m = c.match(/^(?:is|are)\s+(.+?)\s+(?:running|open|up|on)$/)) || (m = c.match(/^(?:status(?: of)?|check)\s+(.+)$/))) return statusOf(m[1]);
+  if ((m = c.match(/^(?:show|list|filter)(?: me)?\s*(.*)$/))) { const f = catFromWord(m[1]); if (f) { setFilter(f); return say(`Showing <em>${LABEL[f]}</em>.`); } }
+  if (findApp(c)) return launchMany(c);
+  say(`I didn't catch that. ${HELP}`);
+}
+
+/* ---------- Local AI view ---------- */
+const fmtSize = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(0) + " MB";
+function ago(iso){ const t = Date.parse(iso); if (!t) return ""; const d = (Date.now() - t) / 86400000; return d < 1 ? "today" : d < 30 ? `${Math.round(d)}d ago` : d < 365 ? `${Math.round(d / 30)}mo ago` : `${(d / 365).toFixed(1)}y ago`; }
+async function loadAI(){
+  try { AI = await getJSON("/api/ollama/status"); } catch (e) { AI = null; }
+  renderAI(); renderModelPicker();
+  if (tab === "ai") loadHermes(false);
+}
+function renderAI(){
+  const dot = $("#ai-dot");
+  dot.className = "ndot" + (AI && AI.reachable ? " ok" : AI && AI.installed ? " warn" : "");
+  const st = $("#ai-status"), md = $("#ai-models"), jb = $("#ai-jobs");
+  if (!AI) { st.innerHTML = `<h3>Local AI</h3><p class="muted">Couldn't reach the Soda Desktop service.</p>`; return; }
+  const upd = `<button class="btn" data-ai="update-window" title="Opens a window that checks for a newer Ollama and model updates, and asks before each change">${AI.installed ? "Update Ollama &amp; models..." : "Install local AI..."}</button>`;
+  let h = `<h3>Local AI</h3>`;
+  if (!AI.installed) {
+    h += `<div class="big">Ollama isn't installed</div>
+      <p class="muted">Ollama runs AI models on this PC, so prompts never leave it. Soda Desktop manages it from here once it's installed.</p>
+      <div class="note warn">Work laptop: installing software yourself may be against IT policy. If Company Portal or Software Center offers Ollama, use that instead.</div>
+      <div class="row">${upd}</div>`;
+  } else if (!AI.reachable) {
+    h += `<div class="big">Ollama isn't running</div><p class="muted mono">${esc(AI.exe || "")}</p>
+      <div class="row"><button class="btn primary" data-ai="start">Start Ollama</button>${upd}</div>`;
+  } else {
+    const L = AI.latest;
+    const verLine = L ? (AI.newer ? `<span class="pill warn">Update available: ${esc(L.version)}</span>` : `<span class="pill ok">Up to date</span>`) : `<span class="pill">Not checked yet</span>`;
+    h += `<div class="big">Ollama ${esc(AI.version)}</div>
+      <p class="muted">Running on this PC at <span class="mono">127.0.0.1:11434</span></p>
+      <div class="row">${verLine}</div>
+      <div class="row"><button class="btn" data-ai="check">Check for update</button>${upd}</div>`;
+    const loaded = AI.running || [];
+    h += `<h3 style="margin-top:18px">Loaded in memory</h3>` + (loaded.length
+      ? `<table class="mt"><tbody>${loaded.map(r => `<tr><td class="mono">${esc(r.name)}</td><td class="n">${fmtSize(r.size)}</td><td class="a"><button class="btn sm" data-ai="unload" data-m="${esc(r.name)}">Unload</button></td></tr>`).join("")}</tbody></table>`
+      : `<p class="muted">No model is loaded. Ollama loads one when an app asks it something.</p>`);
+  }
+  st.innerHTML = h;
+
+  if (!AI.reachable) { md.innerHTML = `<p class="muted">${AI.installed ? "Start Ollama to see its models." : "Install Ollama to manage models here."}</p>`; }
+  else if (!(AI.models || []).length) { md.innerHTML = `<p class="muted">No models yet. Type a name below and click Download, or use <b>Update Ollama &amp; models...</b> to get the one recommended for this PC.</p>`; }
+  else {
+    const loadedNames = new Set((AI.running || []).map(r => r.name));
+    md.innerHTML = `<table class="mt"><thead><tr><th>Model</th><th>Size</th><th>Params</th><th>Quant</th><th>Updated</th><th></th></tr></thead><tbody>` +
+      AI.models.map(x => `<tr><td class="mono">${esc(x.name)}${loadedNames.has(x.name) ? ` <span class="pill ok">loaded</span>` : ""}</td>
+        <td class="n">${fmtSize(x.size)}</td><td>${esc(x.params)}</td><td>${esc(x.quant)}</td><td>${ago(x.modified)}</td>
+        <td class="a"><button class="btn sm" data-ai="pull" data-m="${esc(x.name)}" title="Download the newest version">Update</button>
+        <button class="btn sm danger" data-ai="delete" data-m="${esc(x.name)}">Delete</button></td></tr>`).join("") + `</tbody></table>`;
+  }
+  const jobs = AI.jobs || [];
+  jb.innerHTML = jobs.length ? `<table class="mt"><tbody>${jobs.map(j => `<tr><td class="mono">${esc(j.model)}</td><td>${j.state === "running" ? `<span class="pill warn">downloading</span>` : j.state === "done" ? `<span class="pill ok">downloaded</span>` : `<span class="pill bad">failed</span> <span class="muted">${esc(j.error || "")}</span>`}</td></tr>`).join("")}</tbody></table>` : "";
+}
+$("#view-ai").addEventListener("click", async e => {
+  const b = e.target.closest("[data-ai]"); if (!b) return;
+  const a = b.dataset.ai, model = b.dataset.m;
+  let r;
+  if (a === "start") r = await post("/api/ollama/start");
+  else if (a === "check") { b.disabled = true; r = await post("/api/ollama/check-update"); b.disabled = false;
+    if (r.ok) r.message = r.newer ? `Ollama ${r.latest} is available (you have ${r.current})` : `Ollama ${r.current || ""} is up to date (latest ${r.latest})`; }
+  else if (a === "update-window") {
+    if (!(await ask(AI && AI.installed ? "Update Ollama and models?" : "Install local AI?",
+      `<p>Opens a window that checks for a newer Ollama and for model updates, and asks before each change.</p><p class="muted">On a managed work laptop, only install Ollama if IT allows it.</p>`, "Open window"))) return;
+    r = await post("/api/ai/update-window");
+  }
+  else if (a === "pull" || a === "pull-new") {
+    const name = a === "pull" ? model : $("#pull-name").value.trim();
+    if (!name) { $("#pull-name").focus(); return; }
+    r = await post("/api/ollama/pull", {model: name});
+    if (r.ok && a === "pull-new") $("#pull-name").value = "";
+  }
+  else if (a === "unload") r = await post("/api/ollama/unload", {model});
+  else if (a === "delete") {
+    if (!(await ask(`Delete ${model}?`, `<p>Removes the model from this PC. You can download it again later.</p>`, "Delete", true))) return;
+    r = await post("/api/ollama/delete", {model});
+  }
+  if (r) toast(r.message || (r.ok ? "Done" : "Failed"), r.ok ? "" : "warn");
+  setTimeout(loadAI, 1200);
+});
+$("#pull-name").addEventListener("keydown", e => { if (e.key === "Enter") $("[data-ai=pull-new]").click(); });
+
+/* ---------- Hermes Agent ---------- */
+let HM = null, hmAt = 0;
+async function loadHermes(force){
+  if (!force && Date.now() - hmAt < 15000) return renderHermes();
+  hmAt = Date.now();
+  try { HM = await getJSON("/api/hermes/status"); } catch (e) { HM = null; }
+  renderHermes();
+}
+function renderHermes(){
+  const el = $("#hermes-panel");
+  if (!HM) { el.innerHTML = `<h3>Hermes Agent</h3><p class="muted">Couldn't read Hermes status.</p>`; return; }
+  const cfgBtn = `<button class="btn primary" data-ai="configure">Configure local AI...</button>`;
+  if (!HM.installed) {
+    el.innerHTML = `<h3>Hermes Agent</h3><div class="big">Not found</div><p class="muted">Hermes isn't on your PATH or in %LOCALAPPDATA%\\hermes. If you just installed it, sign out and back in (or restart Soda Desktop) so Windows picks up the new PATH.</p><div class="row">${cfgBtn}</div>`;
+    return;
+  }
+  const m = HM.model || {};
+  const ctxOk = (+m.context_length || 0) >= 64000, octxOk = (HM.ollamaContext || 0) >= 64000;
+  const pill = HM.configured ? `<span class="pill ok">Uses Ollama on this PC</span>` : `<span class="pill warn">Not set up for local Ollama</span>`;
+  const issues = [];
+  if (!HM.usesLocalOllama) issues.push("Hermes isn't pointed at Ollama on this PC (provider custom, base_url http://127.0.0.1:11434/v1).");
+  if (!m.default) issues.push("No default model is set.");
+  if (!ctxOk) issues.push("Hermes' context_length is below 64,000.");
+  if (!octxOk) issues.push("Ollama's context window (OLLAMA_CONTEXT_LENGTH) is below the 64,000 tokens Hermes requires.");
+  el.innerHTML = `<h3>Hermes Agent ${pill}</h3>
+    <dl class="kv"><dt>Version</dt><dd class="mono">${esc(HM.version || "unknown")}</dd>
+      <dt>Program</dt><dd class="mono">${esc(HM.exe)}</dd>
+      <dt>Config</dt><dd class="mono">${esc(HM.configFile || "not created yet")}</dd>
+      <dt>Provider</dt><dd class="mono">${esc(m.provider || "-")}</dd>
+      <dt>Endpoint</dt><dd class="mono">${esc(m.base_url || "-")}</dd>
+      <dt>Model</dt><dd class="mono">${esc(m.default || m.model || "-")}</dd>
+      <dt>Context</dt><dd class="mono">Hermes ${esc(m.context_length || "-")} &middot; Ollama ${HM.ollamaContext || "default (4,096)"}</dd>
+      <dt>Gateway</dt><dd>${HM.gateway ? `<span class="pill ok">running on 127.0.0.1:8642</span>` : `<span class="pill">stopped</span>`}</dd></dl>
+    ${issues.length ? `<div class="note warn">${issues.map(esc).join("<br>")}<br><b>Configure local AI...</b> fixes all of these and asks before each change.</div>` : ""}
+    <div class="row">${cfgBtn}
+      <button class="btn" data-ai="hermes-chat">Open Hermes chat</button>
+      ${HM.gateway ? `<button class="btn" data-ai="gw-stop">Stop Gateway</button>` : `<button class="btn" data-ai="gw-start">Start Gateway</button>`}
+      <button class="btn" data-ai="hermes-update">Update Hermes...</button>
+      <button class="btn" data-ai="hermes-doctor">hermes doctor</button></div>`;
+}
+$("#hermes-panel").addEventListener("click", async e => {
+  const b = e.target.closest("[data-ai]"); if (!b) return;
+  const a = b.dataset.ai;
+  const map = {configure:"/api/ai/configure-window", "hermes-chat":"/api/hermes/chat-window", "gw-start":"/api/hermes/gateway/start",
+    "gw-stop":"/api/hermes/gateway/stop", "hermes-update":"/api/hermes/update-window", "hermes-doctor":"/api/hermes/doctor-window"};
+  if (a === "configure" && !(await ask("Configure local AI?", `<p>Opens a window that:</p><ul><li>sets Ollama's context window to 64K (Hermes requires it) and restarts Ollama</li><li>picks and downloads a model sized for this PC</li><li>points Hermes at Ollama on this PC, after backing up its config</li><li>tests both</li></ul><p class="muted">It asks before each change.</p>`, "Open window"))) return;
+  const r = await post(map[a]);
+  toast(r.message || (r.ok ? "Done" : "Failed"), r.ok ? "" : "warn");
+  setTimeout(() => loadHermes(true), a.startsWith("gw") ? 4000 : 1500);
+});
+
+/* ---------- AI Studio (local Ollama chat) ---------- */
+let CHAT = []; let chatBusy = false;
+try { CHAT = JSON.parse(localStorage.getItem("sdw.chat") || "[]"); if (!Array.isArray(CHAT)) CHAT = []; } catch (e) { CHAT = []; }
+const saveChat = () => { try { localStorage.setItem("sdw.chat", JSON.stringify(CHAT.slice(-60))); } catch (e) {} };
+function mdLite(t){
+  const parts = String(t).split(/```/);
+  return parts.map((p, i) => i % 2 ? `<pre>${esc(p.replace(/^[\w+-]*\n/, ""))}</pre>`
+    : esc(p).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+        .split(/\n{2,}/).map(x => x.trim() ? `<p>${x.replace(/\n/g, "<br>")}</p>` : "").join("")).join("");
+}
+function renderChat(extra){
+  const log = $("#chat-log");
+  if (!CHAT.length && !extra) { log.innerHTML = `<p class="muted">Pick a model and ask something. On a CPU-only laptop the first reply can take a minute while the model loads.</p>`; return; }
+  log.innerHTML = CHAT.map(m => `<div class="msg ${m.role === "user" ? "user" : m.err ? "err" : "assistant"}">${m.meta ? `<div class="meta">${esc(m.meta)}</div>` : ""}${m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : mdLite(m.content)}</div>`).join("") + (extra || "");
+  log.scrollTop = log.scrollHeight;
+}
+function renderModelPicker(){
+  const sel = $("#chat-model"); if (document.activeElement === sel) return;
+  const models = (AI && AI.models || []).map(m => m.name);
+  const want = localStorage.getItem("sdw.chatModel") || (HM && HM.model && HM.model.default) || models[0] || "";
+  const opts = models.length ? models : ["(no models: see Local AI)"];
+  const html = opts.map(n => `<option${n === want ? " selected" : ""}>${esc(n)}</option>`).join("");
+  if (sel.innerHTML !== html) sel.innerHTML = html;
+  sel.disabled = !models.length;
+}
+$("#chat-model").addEventListener("change", e => { try { localStorage.setItem("sdw.chatModel", e.target.value); } catch (x) {} });
+$("#chat-new").onclick = () => { if (chatBusy) return; CHAT = []; saveChat(); renderChat(); $("#chat-in").focus(); };
+async function sendChat(){
+  if (chatBusy) return;
+  const text = $("#chat-in").value.trim(); if (!text) return;
+  const model = $("#chat-model").value;
+  if (!AI || !AI.reachable) return toast("Ollama isn't running. Start it on the Local AI tab.", "warn");
+  if ($("#chat-model").disabled) return toast("No models yet. Download one on the Local AI tab.", "warn");
+  CHAT.push({role:"user", content:text}); saveChat(); $("#chat-in").value = "";
+  const hist = CHAT.filter(m => !m.err).slice(-20).map(m => ({role:m.role, content:m.content}));
+  chatBusy = true; $("#chat-send").disabled = true;
+  const t0 = Date.now();
+  const wait = () => `<div class="msg assistant"><div class="meta">${esc(model)} &middot; thinking ${Math.round((Date.now() - t0) / 1000)} s</div>&hellip;</div>`;
+  renderChat(wait());
+  try {
+    const r = await post("/api/ai/chat", {model, messages:hist});
+    if (!r.ok) throw new Error(r.message || "Couldn't start the reply");
+    let res;
+    for (;;) {
+      await new Promise(x => setTimeout(x, 1500));
+      res = await getJSON("/api/ai/chat?id=" + encodeURIComponent(r.id));
+      if (res.state !== "running") break;
+      if (tab === "studio") renderChat(wait());
+    }
+    if (!res.ok) throw new Error(res.message || "No reply");
+    CHAT.push({role:"assistant", content:res.content, meta:`${model} · ${res.seconds}s · ${res.tokPerSec} tokens/s`});
+  } catch (e) {
+    CHAT.push({role:"assistant", err:true, content:"Error: " + e.message});
+  }
+  chatBusy = false; $("#chat-send").disabled = false; saveChat(); renderChat(); $("#chat-in").focus();
+}
+$("#chat-send").onclick = sendChat;
+$("#chat-in").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+
+/* ---------- Notes, Files and Terminal (allowed folders only) ---------- */
+let WS = null;
+async function loadWs(force){
+  if (WS && !force) return WS;
+  try { const r = await getJSON("/api/ws/config"); if (r.ok) WS = r; } catch (e) {}
+  if (WS && WS.error) toast(WS.error, "warn");
+  return WS;
+}
+const fmtWhen = ts => ts ? new Date(ts * 1000).toLocaleString([], {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"}) : "";
+const fmtFileSize = b => b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : b >= 1e3 ? Math.round(b / 1e3) + " KB" : (b || 0) + " B";
+const joinPath = (dir, name) => dir.endsWith("\\") ? dir + name : dir + "\\" + name;
+function inl(s){
+  return esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function mdView(t){
+  const out = []; let list = null, para = [], code = null;
+  const flushP = () => { if (para.length) { out.push(`<p>${para.map(inl).join("<br>")}</p>`); para = []; } };
+  const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map(i => `<li>${inl(i)}</li>`).join("")}</${list.t}>`); list = null; } };
+  for (const line of String(t).replace(/\r\n/g, "\n").split("\n")) {
+    if (code !== null) { if (/^\s*```/.test(line)) { out.push(`<pre>${esc(code.join("\n"))}</pre>`); code = null; } else code.push(line); continue; }
+    if (/^\s*```/.test(line)) { flushP(); flushL(); code = []; continue; }
+    let m;
+    if ((m = line.match(/^(#{1,6})\s+(.*)$/))) { flushP(); flushL(); const n = Math.min(m[1].length + 1, 6); out.push(`<h${n}>${inl(m[2])}</h${n}>`); continue; }
+    if ((m = line.match(/^\s*[-*+]\s+(.*)$/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+      flushP(); const lt = /^\s*\d/.test(line) ? "ol" : "ul";
+      if (!list || list.t !== lt) { flushL(); list = {t:lt, items:[]}; }
+      list.items.push(m[1]); continue;
+    }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { flushP(); flushL(); out.push("<hr>"); continue; }
+    if (/^\s*$/.test(line)) { flushP(); flushL(); continue; }
+    flushL(); para.push(line);
+  }
+  if (code !== null) out.push(`<pre>${esc(code.join("\n"))}</pre>`);
+  flushP(); flushL();
+  return out.join("");
+}
+function sendToStudio(label, text){
+  const t = String(text || "");
+  const cut = t.length > 20000 ? t.slice(0, 20000) + "\n[... cut at 20,000 characters]" : t;
+  setTab("studio");
+  $("#chat-in").value = `Here is ${label}:\n\n\`\`\`\n${cut}\n\`\`\`\n\n`;
+  $("#chat-in").focus();
+}
+async function confirmDiscard(dirty){ return !dirty || ask("Discard your changes?", "<p>You have unsaved changes.</p>", "Discard", true); }
+async function askName(title, note, okLabel){
+  const pr = ask(title, `${note ? `<p class="muted">${note}</p>` : ""}<input class="inp" id="ask-name" style="width:100%" spellcheck="false">`, okLabel);
+  setTimeout(() => { const i = $("#ask-name"); if (i) i.focus(); }, 0);
+  const ok = await pr;
+  const v = ($("#ask-name") && $("#ask-name").value || "").trim();
+  return ok && v ? v : null;
+}
+function tabKey(e){
+  if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.altKey) return false;
+  e.preventDefault();
+  const ta = e.target; ta.setRangeText("\t", ta.selectionStart, ta.selectionEnd, "end");
+  return true;
+}
+function reveal(path){ return post("/api/files/reveal", {path}).then(r => toast(r.message || "Done", r.ok ? "" : "warn")); }
+
+/* Claude Notes */
+let NOTES = [], notesAt = 0, NOTE = null, noteEditing = false, noteDirty = false;
+async function loadNotes(force){
+  if (!force && notesAt && Date.now() - notesAt < 60000) return renderNotes();
+  $("#notes-list").innerHTML = `<p class="muted">Reading notes...</p>`;
+  try {
+    const r = await getJSON("/api/notes/list");
+    NOTES = r.notes || []; notesAt = Date.now();
+    $("#notes-root").textContent = r.missing ? `Notes folder not found: ${r.root}` : `${NOTES.length}${r.truncated ? "+" : ""} notes in ${r.root}`;
+  } catch (e) { NOTES = []; $("#notes-root").textContent = "Couldn't read the notes folder."; }
+  const cats = [...new Set(NOTES.map(n => n.category))].sort((a, b) => a === "My notes" ? -1 : b === "My notes" ? 1 : a.localeCompare(b));
+  const sel = $("#notes-cat"), cur = sel.value;
+  sel.innerHTML = `<option value="">All categories</option>` + cats.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("");
+  renderNotes();
+}
+function renderNotes(){
+  const q = norm($("#notes-q").value), cat = $("#notes-cat").value;
+  const l = NOTES.filter(n => (!cat || n.category === cat) && (!q || norm(n.rel).includes(q)));
+  $("#notes-list").innerHTML = l.length
+    ? l.slice(0, 500).map(n => `<button class="li${NOTE && NOTE.path === n.path ? " on" : ""}" data-path="${esc(n.path)}" title="${esc(n.rel)}"><span class="t">${esc(n.name)}${n.cloud ? ` <span class="pill" title="Online-only in OneDrive; opening it downloads it">cloud</span>` : ""}</span><span class="s">${esc(n.category)} &middot; ${fmtWhen(n.modified)}</span></button>`).join("")
+      + (l.length > 500 ? `<p class="muted">Showing 500 of ${l.length}. Search to narrow it down.</p>` : "")
+    : `<p class="muted">${NOTES.length ? "No notes match." : "No Markdown or text files in the notes folder yet."}</p>`;
+}
+async function openNote(path){
+  if (!(await confirmDiscard(noteDirty))) return;
+  const r = await getJSON("/api/notes/read?path=" + encodeURIComponent(path));
+  if (!r.ok) return toast(r.message || "Couldn't open it", "warn");
+  NOTE = r; noteDirty = false; setNoteEditing(false); renderNotes();
+}
+function setNoteEditing(on){
+  if (noteEditing && !on && NOTE) NOTE.text = $("#note-editor").value;      // keep the draft when switching to preview
+  noteEditing = on;
+  $("#note-title").textContent = NOTE ? NOTE.name : "No note open";
+  $("#note-meta").textContent = NOTE ? `${fmtFileSize(NOTE.size)} \u00b7 ${fmtWhen(NOTE.modified)}${noteDirty ? " \u00b7 unsaved" : ""}` : "";
+  $("#note-view").hidden = on; $("#note-editor").hidden = !on; $("#note-save").hidden = !on;
+  $("#note-edit").textContent = on ? "Preview" : "Edit";
+  for (const id of ["#note-edit", "#note-ai", "#note-reveal"]) $(id).disabled = !NOTE;
+  if (on) { $("#note-editor").value = NOTE.text; $("#note-editor").focus(); }
+  else $("#note-view").innerHTML = NOTE ? (/\.(md|markdown)$/i.test(NOTE.name) ? mdView(NOTE.text) : `<pre>${esc(NOTE.text)}</pre>`) : `<p class="muted">Pick a note on the left.</p>`;
+}
+async function saveNote(force){
+  if (!NOTE) return;
+  if (noteEditing) NOTE.text = $("#note-editor").value;
+  const r = await post("/api/notes/save", {path:NOTE.path, content:NOTE.text, mtime:NOTE.mtime, encoding:NOTE.encoding, eol:NOTE.eol, force:!!force});
+  if (r.conflict) { if (await ask("This note changed on disk", "<p>It was edited somewhere else since you opened it. Overwrite it with your version?</p>", "Overwrite", true)) return saveNote(true); return; }
+  if (!r.ok) return toast(r.message || "Couldn't save", "warn");
+  NOTE.mtime = r.mtime; NOTE.size = r.size; NOTE.modified = Math.round(Date.now() / 1000); noteDirty = false; notesAt = 0;
+  setNoteEditing(noteEditing); toast(r.message || "Saved");
+}
+$("#notes-list").addEventListener("click", e => { const b = e.target.closest("[data-path]"); if (b) openNote(b.dataset.path); });
+$("#notes-q").addEventListener("input", renderNotes);
+$("#notes-cat").addEventListener("change", renderNotes);
+$("#notes-refresh").onclick = () => loadNotes(true);
+$("#note-edit").onclick = () => { if (NOTE) setNoteEditing(!noteEditing); };
+$("#note-save").onclick = () => saveNote(false);
+$("#note-ai").onclick = () => { if (NOTE) sendToStudio(`my note "${NOTE.name}"`, noteEditing ? $("#note-editor").value : NOTE.text); };
+$("#note-reveal").onclick = () => { if (NOTE) reveal(NOTE.path); };
+$("#note-editor").addEventListener("input", () => { if (!noteDirty) { noteDirty = true; $("#note-meta").textContent += " \u00b7 unsaved"; } });
+$("#note-editor").addEventListener("keydown", e => { if (tabKey(e) && !noteDirty) noteDirty = true; });
+$("#note-new").onclick = async () => {
+  if (!(await confirmDiscard(noteDirty))) return;
+  const title = await askName("New note", "Saved as Markdown in your notes folder, under AI-Dev-OS-Notes.", "Create");
+  if (!title) return;
+  const r = await post("/api/notes/save", {title, content:""});
+  if (!r.ok) return toast(r.message || "Couldn't create it", "warn");
+  noteDirty = false; notesAt = 0; await openNote(r.path); setNoteEditing(true); loadNotes(true);
+};
+
+/* Files */
+let FS = null, FILE = null, fileDirty = false, filePreview = false;
+async function initFiles(){
+  const ws = await loadWs();
+  if (!ws) { $("#files-list").innerHTML = `<p class="muted">Couldn't read your allowed folders.</p>`; return; }
+  const sel = $("#files-root"), sig = ws.roots.join("|");
+  if (sel.dataset.sig !== sig) { sel.innerHTML = ws.roots.map(r => `<option>${esc(r)}</option>`).join(""); sel.dataset.sig = sig; }
+  if (!FS) { let start = ws.roots[0]; try { start = localStorage.getItem("sdw.filesPath") || start; } catch (e) {} listDir(start, ws.roots[0]); }
+}
+async function listDir(path, fallback){
+  let r;
+  try { r = await getJSON("/api/files/list?path=" + encodeURIComponent(path)); } catch (e) { r = {ok:false, message:e.message}; }
+  if (!r.ok) { if (fallback && fallback !== path) return listDir(fallback); return toast(r.message || "Couldn't open that folder", "warn"); }
+  FS = r; try { localStorage.setItem("sdw.filesPath", r.path); } catch (e) {}
+  $("#files-root").value = r.root; $("#files-q").value = "";
+  renderCrumbs(); renderFiles();
+}
+function renderCrumbs(){
+  const root = FS.root || FS.path;
+  const rel = FS.path.length > root.length ? FS.path.slice(root.length).replace(/^\\/, "") : "";
+  let acc = root;
+  const crumbs = [`<button class="crumb" data-p="${esc(root)}">${esc(root.split("\\").pop() || root)}</button>`];
+  for (const part of rel ? rel.split("\\") : []) { acc = joinPath(acc, part); crumbs.push(`<button class="crumb" data-p="${esc(acc)}">${esc(part)}</button>`); }
+  $("#files-crumbs").innerHTML = crumbs.join(`<span class="muted">\u203A</span>`);
+  $("#files-git").innerHTML = FS.git ? `<span class="pill acc" title="${esc(FS.git.root)}">git: ${esc(FS.git.branch)}</span>` : "";
+}
+function renderFiles(){
+  const q = norm($("#files-q").value);
+  const items = (FS.entries || []).filter(x => !x.hidden && (!q || norm(x.name).includes(q)));
+  let h = FS.parent ? `<button class="li" data-dir="${esc(FS.parent)}"><span class="t">\u2191 Up one folder</span></button>` : "";
+  h += items.map(x => { const full = joinPath(FS.path, x.name);
+    return `<button class="li${FILE && FILE.path === full ? " on" : ""}" data-${x.dir ? "dir" : "file"}="${esc(full)}" title="${esc(full)}"><span class="t">${x.dir ? "\uD83D\uDCC1 " : ""}${esc(x.name)}${x.cloud ? ` <span class="pill" title="Online-only in OneDrive">cloud</span>` : ""}</span><span class="s">${x.dir ? "Folder" : fmtFileSize(x.size)} &middot; ${fmtWhen(x.modified)}</span></button>`; }).join("");
+  if (!items.length) h += `<p class="muted">${q ? "Nothing matches." : "This folder is empty."}</p>`;
+  if (FS.truncated) h += `<p class="muted">Showing the first 3,000 items.</p>`;
+  $("#files-list").innerHTML = h;
+}
+async function openFile(path){
+  if (!(await confirmDiscard(fileDirty))) return;
+  const r = await getJSON("/api/files/read?path=" + encodeURIComponent(path));
+  if (!r.ok) return toast(r.message || "Couldn't open it", "warn");
+  FILE = r; fileDirty = false; filePreview = false;
+  $("#file-editor").value = r.text; renderFile(); renderFiles();
+}
+function renderFile(){
+  const ed = $("#file-editor"), pv = $("#file-view");
+  const isMd = !!FILE && /\.(md|markdown)$/i.test(FILE.name);
+  $("#file-title").textContent = FILE ? FILE.name : "No file open";
+  $("#file-meta").textContent = FILE ? `${fmtFileSize(FILE.size)} \u00b7 ${FILE.encoding.toUpperCase()} \u00b7 ${FILE.eol.toUpperCase()}${fileDirty ? " \u00b7 unsaved" : ""}` : "";
+  $("#file-save").disabled = !FILE || !fileDirty; $("#file-ai").disabled = !FILE; ed.disabled = !FILE;
+  $("#file-preview").hidden = !isMd; $("#file-preview").textContent = filePreview ? "Edit" : "Preview";
+  if (filePreview && isMd) { ed.hidden = true; pv.hidden = false; pv.innerHTML = mdView(ed.value); } else { ed.hidden = false; pv.hidden = true; }
+}
+async function saveFile(force){
+  if (!FILE) return;
+  const content = $("#file-editor").value;
+  const r = await post("/api/files/write", {path:FILE.path, content, mtime:FILE.mtime, encoding:FILE.encoding, eol:FILE.eol, force:!!force});
+  if (r.conflict) { if (await ask("This file changed on disk", "<p>It was changed somewhere else since you opened it. Overwrite it with your version?</p>", "Overwrite", true)) return saveFile(true); return; }
+  if (!r.ok) return toast(r.message || "Couldn't save", "warn");
+  FILE.mtime = r.mtime; FILE.size = r.size; FILE.text = content; fileDirty = false; renderFile(); toast(r.message || "Saved");
+}
+async function newItem(kind){
+  if (!FS) return;
+  const name = await askName(kind === "folder" ? "New folder" : "New file", `In ${esc(FS.path)}`, "Create");
+  if (!name) return;
+  const r = await post("/api/files/new", {dir:FS.path, name, kind});
+  if (!r.ok) return toast(r.message || "Couldn't create it", "warn");
+  toast(r.message); await listDir(FS.path);
+  if (kind === "file") openFile(r.path);
+}
+$("#files-list").addEventListener("click", e => { const b = e.target.closest("[data-dir],[data-file]"); if (!b) return; if (b.dataset.dir) listDir(b.dataset.dir); else openFile(b.dataset.file); });
+$("#files-crumbs").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) listDir(b.dataset.p); });
+$("#files-root").addEventListener("change", e => listDir(e.target.value));
+$("#files-q").addEventListener("input", () => { if (FS) renderFiles(); });
+$("#files-refresh").onclick = () => { if (FS) listDir(FS.path); };
+$("#files-reveal").onclick = () => { if (FILE) reveal(FILE.path); else if (FS) reveal(FS.path); };
+$("#files-newfile").onclick = () => newItem("file");
+$("#files-newdir").onclick = () => newItem("folder");
+$("#files-config").onclick = async () => {
+  const ws = await loadWs(true);
+  if (!(await ask("Allowed folders", `<p>Notes, Files and Terminal can only open these folders:</p><ul>${(ws ? ws.roots : []).map(r => `<li class="mono">${esc(r)}</li>`).join("")}</ul><p class="muted">To change them, edit <span class="mono">${esc(ws ? ws.configFile : "workspace.json")}</span> in Notepad and save it. The window can't change this file itself.</p>`, "Open in Notepad"))) return;
+  const r = await post("/api/ws/open-config"); toast(r.message || "Done", r.ok ? "" : "warn");
+  setTimeout(async () => { WS = null; $("#files-root").dataset.sig = ""; $("#term-cwd").dataset.sig = ""; }, 500);
+};
+$("#file-save").onclick = () => saveFile(false);
+$("#file-preview").onclick = () => { filePreview = !filePreview; renderFile(); };
+$("#file-ai").onclick = () => { if (FILE) sendToStudio(`the file ${FILE.name}`, $("#file-editor").value); };
+$("#file-editor").addEventListener("input", () => { if (!fileDirty) { fileDirty = true; renderFile(); } });
+$("#file-editor").addEventListener("keydown", e => { if (tabKey(e) && !fileDirty) { fileDirty = true; renderFile(); } });
+
+/* Terminal */
+const TERM = {id:null, from:0, lines:[], hist:[], hi:-1};
+try { const h = JSON.parse(localStorage.getItem("sdw.termHist") || "[]"); if (Array.isArray(h)) TERM.hist = h; } catch (e) {}
+const TERM_CHIPS = ["ollama list", "ollama ps", "hermes --version", "hermes doctor", "Get-ChildItem", "git status", "$PSVersionTable.PSVersion"];
+function termAdd(text, cls){ TERM.lines.push([cls || "", String(text)]); if (TERM.lines.length > 4000) TERM.lines.splice(0, TERM.lines.length - 4000); }
+function termRender(){ const o = $("#term-out"); o.innerHTML = TERM.lines.map(([c, t]) => c ? `<span class="${c}">${esc(t)}</span>` : esc(t)).join("\n"); o.scrollTop = o.scrollHeight; }
+async function initTerm(){
+  const ws = await loadWs();
+  if (!ws) return;
+  const off = !ws.terminal;
+  $("#term-off").hidden = !off; $("#term-in").disabled = off; $("#term-run").disabled = off || !!TERM.id;
+  const sel = $("#term-cwd"), sig = ws.roots.join("|");
+  if (sel.dataset.sig !== sig) {
+    let saved = ""; try { saved = localStorage.getItem("sdw.termCwd") || ""; } catch (e) {}
+    sel.innerHTML = ws.roots.map(r => `<option${r === saved ? " selected" : ""}>${esc(r)}</option>`).join(""); sel.dataset.sig = sig;
+  }
+  $("#term-chips").innerHTML = TERM_CHIPS.map(c => `<button class="btn sm mono" data-cmd="${esc(c)}">${esc(c)}</button>`).join("");
+  if (!TERM.lines.length) { termAdd("Commands run in Windows PowerShell as you, starting in the folder above. Prompts that wait for input aren't supported: such a command stops at the time limit. Type cls to clear.", "tm"); termRender(); }
+  if (!off) $("#term-in").focus();
+}
+async function termRun(text){
+  const cmd = String(text ?? $("#term-in").value).trim();
+  if (!cmd || TERM.id) return;
+  if (/^(cls|clear)$/i.test(cmd)) { TERM.lines = []; termRender(); $("#term-in").value = ""; return; }
+  const cwd = $("#term-cwd").value;
+  TERM.hist = [cmd, ...TERM.hist.filter(h => h !== cmd)].slice(0, 50); TERM.hi = -1;
+  try { localStorage.setItem("sdw.termHist", JSON.stringify(TERM.hist)); } catch (e) {}
+  $("#term-in").value = "";
+  termAdd(`PS ${cwd}> ${cmd}`, "tp"); termRender();
+  const r = await post("/api/term/run", {command:cmd, cwd});
+  if (!r.ok) { termAdd(r.message || "Couldn't run it", "te"); termRender(); return; }
+  TERM.id = r.id; TERM.from = 0; $("#term-stop").disabled = false; $("#term-run").disabled = true;
+  termPoll();
+}
+async function termPoll(){
+  if (!TERM.id) return;
+  let r;
+  try { r = await getJSON(`/api/term/job?id=${encodeURIComponent(TERM.id)}&from=${TERM.from}`); }
+  catch (e) { setTimeout(termPoll, 2000); return; }
+  if (!r.ok) { termAdd(r.message || "Lost the command", "te"); return termEnd(); }
+  if (r.skipped) termAdd("[... earlier output dropped: too long]", "tm");
+  for (const l of r.lines || []) termAdd(l, /^ERROR: /.test(l) ? "te" : "");
+  TERM.from = r.next;
+  if (r.done) { termAdd(`[${r.killed ? r.killed + ", " : ""}exit ${r.exit} \u00b7 ${r.seconds} s]`, r.exit === 0 ? "tm" : "te"); return termEnd(); }
+  termRender(); setTimeout(termPoll, 700);
+}
+function termEnd(){ TERM.id = null; $("#term-stop").disabled = true; $("#term-run").disabled = !(WS && WS.terminal); termRender(); if (tab === "term") $("#term-in").focus(); }
+$("#term-run").onclick = () => termRun();
+$("#term-stop").onclick = async () => { if (!TERM.id) return; const r = await post("/api/term/stop", {id:TERM.id}); if (!r.ok) toast(r.message || "Couldn't stop it", "warn"); };
+$("#term-clear").onclick = () => { TERM.lines = []; termRender(); };
+$("#term-cwd").addEventListener("change", e => { try { localStorage.setItem("sdw.termCwd", e.target.value); } catch (x) {} });
+$("#term-chips").addEventListener("click", e => { const b = e.target.closest("[data-cmd]"); if (b && !TERM.id && !(WS && !WS.terminal)) termRun(b.dataset.cmd); });
+$("#term-in").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); termRun(); }
+  else if (e.key === "ArrowUp" && TERM.hist.length) { e.preventDefault(); TERM.hi = Math.min(TERM.hi + 1, TERM.hist.length - 1); e.target.value = TERM.hist[TERM.hi]; }
+  else if (e.key === "ArrowDown") { e.preventDefault(); TERM.hi = Math.max(TERM.hi - 1, -1); e.target.value = TERM.hi < 0 ? "" : TERM.hist[TERM.hi]; }
+});
+addEventListener("beforeunload", e => { if (noteDirty || fileDirty) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------- tabs ---------- */
+function setTab(t){
+  tab = t;
+  document.querySelectorAll(".navtab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("#view-apps").classList.toggle("on", t === "apps");
+  $("#view-ai").classList.toggle("on", t === "ai");
+  $("#view-studio").classList.toggle("on", t === "studio");
+  $("#view-notes").classList.toggle("on", t === "notes");
+  $("#view-files").classList.toggle("on", t === "files");
+  $("#view-term").classList.toggle("on", t === "term");
+  if (t === "ai") { loadAI(); loadHermes(true); }
+  else if (t === "studio") { renderModelPicker(); renderChat(); $("#chat-in").focus(); }
+  else if (t === "notes") loadNotes(false);
+  else if (t === "files") initFiles();
+  else if (t === "term") initTerm();
+  else $("#cmd").focus();
+}
+document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest(".navtab"); if (b) setTab(b.dataset.tab); });
+
+/* ---------- events ---------- */
+const inp = $("#cmd");
+inp.addEventListener("input", () => {
+  const v = inp.value.trim();
+  const isMeta = /^(quit|close|stop|kill|exit)\s+(everything|all|apps?\b|idle)|\b(cpu|memory|ram|how many|help|show|list|filter|rescan)\b|,|\band\b/i.test(v);
+  query = isMeta ? "" : v.replace(/^(open|launch|start|run|focus|switch to|reveal|where is|status of|status|check|is|quit|close|stop|kill|exit)\s+/i, "").replace(/\s+(running|open)\??$/i, "");
+  render();
+});
+inp.addEventListener("keydown", e => {
+  if (e.key === "Enter") { const v = inp.value; inp.value = ""; query = ""; runCmd(v); render(); }
+  else if (e.key === "Escape") { inp.value = ""; query = ""; say(""); setFilter("all"); }
+});
+document.addEventListener("keydown", e => {
+  if (!$("#modal").classList.contains("hidden")) {
+    if (e.key === "Escape") closeModal(false);
+    else if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") { e.preventDefault(); closeModal(true); }
+    return;
+  }
+  if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "s") {
+    if (tab === "files" && FILE) { e.preventDefault(); saveFile(false); return; }
+    if (tab === "notes" && NOTE && noteEditing) { e.preventDefault(); saveNote(false); return; }
+  }
+  if (e.ctrlKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); setTab({"1":"apps","2":"ai","3":"studio","4":"notes","5":"files","6":"term"}[e.key]); return; }
+  if (tab !== "apps" || document.activeElement === inp || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  if (e.key === "/" || (e.key.length === 1 && /\S/.test(e.key))) { inp.focus(); if (e.key === "/") e.preventDefault(); }
+});
+document.addEventListener("error", e => {
+  const t = e.target;
+  if (t.tagName === "IMG" && t.dataset.fb) { noIcon.add(t.dataset.id); const s = document.createElement("span"); s.textContent = t.dataset.fb; t.replaceWith(s); }
+}, true);
+$("#main").addEventListener("click", e => {
+  const t = e.target.closest(".tile"); if (!t) return;
+  const a = byId[t.dataset.id]; if (!a) return;
+  const b = e.target.closest("button[data-act]");
+  if (b) { e.stopPropagation(); return b.dataset.act === "quit" ? confirmQuit([a], a.name) : act(b.dataset.act, a); }
+  act("launch", a);
+});
+$("#main").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList.contains("tile")) { const a = byId[e.target.dataset.id]; if (a) act("launch", a); } });
+$("#filters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { setFilter(b.dataset.f); say(""); } });
+$("#insights").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b && insightActs[b.dataset.i]) insightActs[b.dataset.i](); });
+$("#sort").addEventListener("change", e => setSort(e.target.value));
+$("#foot").addEventListener("click", e => { if (e.target.id === "rescan") rescan(); });
+$("#btn-fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast("Press F11 for full screen", "warn"));
+$("#btn-quit").onclick = async () => {
+  if (!(await ask("Stop Soda Desktop?", `<p>Stops the background service and closes nothing else. Open Soda Desktop from the Desktop icon to start it again.</p>`, "Stop", true))) return;
+  stopped = true;
+  try { await post("/api/shutdown"); } catch (e) {}
+  $("#offline").style.display = "none";
+  $("#gone").classList.add("show");
+  setTimeout(() => window.close(), 800);
+};
+
+/* ---------- theme button: one icon cycles Auto -> Light -> Dark -> Auto ---------- */
+(function () {
+  const root = document.documentElement, btn = $("#btn-theme");
+  const mq = matchMedia("(prefers-color-scheme: light)");
+  const ICON = {
+    auto:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>',
+    light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>',
+    dark:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'
+  };
+  const NEXT = {auto: "light", light: "dark", dark: "auto"};
+  const NAME = {auto: "Auto", light: "Light", dark: "Dark"};
+  let mode = root.getAttribute("data-theme-mode") || "auto";
+  function apply(animate) {
+    const shown = mode === "auto" ? (mq.matches ? "light" : "dark") : mode;
+    if (animate) { root.classList.add("theme-anim"); setTimeout(() => root.classList.remove("theme-anim"), 350); }
+    root.setAttribute("data-theme", shown);
+    root.setAttribute("data-theme-mode", mode);
+    btn.innerHTML = ICON[mode];
+    const t = `Theme: ${NAME[mode]}${mode === "auto" ? ` (following Windows: ${shown})` : ""}. Click for ${NAME[NEXT[mode]]}.`;
+    btn.title = t; btn.setAttribute("aria-label", t);
+  }
+  btn.addEventListener("click", () => {
+    mode = NEXT[mode];
+    try { localStorage.setItem("sdw.theme", mode); } catch (e) {}
+    apply(true);
+  });
+  mq.addEventListener("change", () => { if (mode === "auto") apply(true); });
+  addEventListener("storage", e => { if (e.key === "sdw.theme" && e.newValue) { mode = e.newValue; apply(false); } });
+  apply(false);
+})();
+
+/* ---------- clock & loops ---------- */
+function tick(){
+  const d = new Date(), h = d.getHours();
+  $("#time").textContent = d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+  $("#date").textContent = d.toLocaleDateString([], {weekday:"long", month:"long", day:"numeric"});
+  $("#greet").textContent = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}${OWNER ? ", " + OWNER : ""}`;
+}
+tick(); setInterval(tick, 1000);
+loadApps(false);
+loadAI();
+setTimeout(() => loadHermes(true), 2500);
+setInterval(pollStatus, 3000);
+setInterval(() => { if (!stopped) loadAI(); }, 5000);
+setInterval(() => { if (!stopped) loadApps(false); }, 300000);
+</script>
+</body>
+</html>
