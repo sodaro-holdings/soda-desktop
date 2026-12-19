@@ -1,0 +1,7 @@
+.DS_Store
+ai-os-config.json
+browser-profile/
+backup-before-ai-os/
+*.log
+*.bak
+*.tmp

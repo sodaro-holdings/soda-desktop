@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soda Desktop — AI Dev OS</title>
+<link rel="stylesheet" href="/ai-os.css">
+<style>
+:root{--bg:#06080e;--panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.075);--line:rgba(255,255,255,.08);
+--txt:#e8ecf4;--mut:#8b94a8;--acc:#7c5cff;--acc2:#22d3ee;--ok:#22c55e;--bg2:#60a5fa;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;color:var(--txt);overflow:hidden;
+font:14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
+background:radial-gradient(1100px 600px at 8% -12%,#1d1546 0,transparent 60%),radial-gradient(900px 520px at 108% 6%,#06303f 0,transparent 55%),var(--bg)}
+button{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto auto auto auto auto auto auto 1fr auto;height:100vh;padding:16px 28px 10px;gap:10px}
+header{display:flex;align-items:center;gap:22px}
+.brand{display:flex;align-items:center;gap:12px;min-width:230px}
+.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-weight:800;font-size:19px;box-shadow:0 0 34px rgba(124,92,255,.5)}
+.brand h1{font-size:18px;margin:0}.brand small{color:var(--mut);display:block;font-size:12px}
+.stats{display:flex;gap:10px;flex:1;justify-content:center;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 12px;min-width:118px}
+.stat label{display:block;color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px}
+.stat b{font-size:15px;font-variant-numeric:tabular-nums;font-weight:600}
+.bar{height:4px;background:rgba(255,255,255,.08);border-radius:3px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .6s}
+.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
+.clock{text-align:right;min-width:190px}.clock b{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+.clock span{display:block;color:var(--mut);font-size:12px}
+.iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:10px;width:34px;height:34px;cursor:pointer;color:var(--mut)}
+.iconbtn:hover{color:var(--txt);border-color:var(--acc)}
+.cmd{position:relative;max-width:1000px;width:100%;margin:4px auto 0}
+.cmd input{width:100%;padding:16px 150px 16px 54px;font-size:18px;border-radius:16px;border:1px solid rgba(124,92,255,.35);
+background:rgba(12,16,30,.88);color:var(--txt);outline:none;box-shadow:0 0 0 4px rgba(124,92,255,.08),0 12px 40px rgba(0,0,0,.45)}
+.cmd input:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(124,92,255,.25),0 12px 40px rgba(0,0,0,.45)}
+.cmd .spark{position:absolute;left:19px;top:50%;transform:translateY(-50%);font-size:21px;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cmd .hint{position:absolute;right:18px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:12px}
+.cmd kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font:11px ui-monospace,Menlo,monospace}
+#answer{max-width:1000px;width:100%;margin:-2px auto 0;min-height:20px;color:#c9d1e3;text-align:center}
+#answer em{color:var(--acc2);font-style:normal;font-weight:600}
+.insights{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:30px}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:12.5px;color:#cfd6e6;cursor:default}
+.chip::before{content:"✦";color:var(--acc2)}
+.chip.warn{border-color:rgba(245,158,11,.45)}.chip.warn::before{content:"▲";color:var(--warn)}
+.chip.bad{border-color:rgba(239,68,68,.5)}.chip.bad::before{content:"●";color:var(--bad)}
+.chip button{border:0;background:rgba(124,92,255,.25);border-radius:999px;padding:2px 9px;cursor:pointer;font-size:12px}
+.chip button:hover{background:var(--acc)}
+.toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.filter{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer;font-size:13px}
+.filter:hover{color:var(--txt)}
+.filter.on{background:linear-gradient(135deg,rgba(124,92,255,.32),rgba(34,211,238,.18));color:var(--txt);border-color:rgba(124,92,255,.55)}
+.filter span{opacity:.65;margin-left:5px;font-variant-numeric:tabular-nums}
+.toolbar .sp{flex:1}
+select{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:6px 10px;font:inherit}
+main{overflow:auto;padding:0 6px 20px 0;scrollbar-width:thin}
+section h2{font-size:12px;text-transform:uppercase;letter-spacing:1.1px;color:var(--mut);margin:16px 0 10px;display:flex;gap:8px;align-items:center;font-weight:600}
+section h2 .ci{color:var(--acc2);font-size:14px}
+section h2 .cnt{opacity:.7;text-transform:none;letter-spacing:0;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px}
+.tile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;
+display:flex;flex-direction:column;gap:7px;min-height:148px;transition:transform .12s,background .12s,border-color .12s}
+.tile:hover{background:var(--panel2);transform:translateY(-2px);border-color:rgba(124,92,255,.45)}
+.tile.running{border-color:rgba(34,197,94,.35);background:linear-gradient(180deg,rgba(34,197,94,.06),var(--panel))}
+.tile.hot{border-color:rgba(245,158,11,.6)}.tile.heavy{border-color:rgba(239,68,68,.55)}
+.ico{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:22px;background:linear-gradient(135deg,#2a2f48,#171c2c);overflow:hidden;color:#b8c0d6}
+.ico img{width:52px;height:52px;display:block}
+.tile:not(.ico-only) .ico:has(img){background:none}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ver{color:var(--mut);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+.ver b{color:var(--acc2);font-weight:700;font-size:10.5px;letter-spacing:.5px}
+.st{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);margin-top:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:#454c5e;flex:none}
+.running .dot{background:var(--ok);box-shadow:0 0 9px var(--ok)}.running .stt{color:#9be8b5}
+.background .dot{background:var(--bg2)}
+.hot .dot{background:var(--warn);box-shadow:0 0 9px var(--warn)}.hot .stt{color:#fcd38d}
+.heavy .dot{background:var(--bad);box-shadow:0 0 9px var(--bad)}.heavy .stt{color:#fca5a5}
+.meter{display:flex;gap:8px;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.acts{position:absolute;top:10px;right:10px;display:flex;gap:4px;opacity:0;transition:opacity .12s}
+.tile:hover .acts{opacity:1}
+.acts button{border:0;border-radius:8px;background:rgba(255,255,255,.1);width:28px;height:28px;cursor:pointer;font-size:12px}
+.acts button:hover{background:var(--acc)}.acts button[data-act=quit]:hover{background:var(--bad)}
+.empty{color:var(--mut);text-align:center;padding:60px 0;font-size:15px}
+footer{display:flex;justify-content:space-between;gap:16px;color:var(--mut);font-size:12px;padding-top:4px;border-top:1px solid var(--line)}
+footer a{color:var(--acc2);cursor:pointer;text-decoration:none}
+#offline{position:fixed;top:0;left:0;right:0;background:var(--bad);color:#fff;text-align:center;padding:6px;font-size:13px;display:none;z-index:9}
+#toasts{position:fixed;right:24px;bottom:44px;display:flex;flex-direction:column;gap:8px;z-index:8}
+.toast{background:#141a2b;border:1px solid var(--line);border-left:3px solid var(--acc2);padding:10px 14px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:in .2s ease}
+.toast.warn{border-left-color:var(--warn)}.toast.bad{border-left-color:var(--bad)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:10}
+.modal.hidden{display:none}
+.card{background:#10152a;border:1px solid var(--line);border-radius:18px;padding:22px;width:min(520px,92vw);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.card h3{margin:0 0 10px}.card ul{max-height:280px;overflow:auto;padding-left:18px;color:#cfd6e6}
+.card .row{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.card button{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:8px 16px;cursor:pointer}
+.card button.danger{background:var(--bad);border-color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="offline">Soda Desktop service isn't responding — retrying…</div>
+<div id="app">
+  <header>
+    <div class="brand"><div class="logo">✦</div><div><h1>Soda Desktop</h1><small id="greet">Loading…</small></div></div>
+    <div class="stats" id="stats"></div>
+    <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
+    <div class="hdr-actions">
+      <button class="iconbtn" id="btn-settings" title="AI OS Settings (⌘,)">⚙</button>
+      <button class="iconbtn" id="fs" title="Toggle full screen">⛶</button>
+    </div>
+  </header>
+
+  <nav class="navtabs" id="navtabs" aria-label="Soda Desktop views">
+    <button class="navtab on" data-tab="apps">Apps</button>
+    <button class="navtab" data-tab="studio">AI Studio <span class="badge warn" id="badge-ai">Setup</span></button>
+    <button class="navtab" data-tab="ollama">Ollama &amp; Models <span class="badge warn" id="badge-ollama">OFF</span></button>
+    <button class="navtab" data-tab="hermes">Hermes <span class="badge warn" id="badge-hermes">OFF</span></button>
+    <button class="navtab" data-tab="notes">Claude Notes</button>
+    <button class="navtab" data-tab="files">Files</button>
+    <button class="navtab" data-tab="terminal">Terminal</button>
+  </nav>
+
+  <div class="ai-statusbar" id="ai-statusbar" aria-label="AI tools status bar">
+    <span class="sb-lbl">AI Bar</span>
+    <div id="ai-sb-chips" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;flex:1"></div>
+  </div>
+
+  <div id="view-apps" class="view-pane on">
+  <div class="cmd">
+    <span class="spark">✦</span>
+    <input id="cmd" autofocus autocomplete="off" spellcheck="false"
+      placeholder="Ask or type — “open claude and chrome”, “what's using the most memory?”, “quit apps over 1 GB”">
+    <span class="hint"><kbd>↵</kbd> run · <kbd>esc</kbd> clear</span>
+  </div>
+  <div id="answer"></div>
+  <div class="insights" id="insights"></div>
+
+  <div class="toolbar">
+    <div id="filters" style="display:contents"></div>
+    <span class="sp"></span>
+    <select id="sort" title="Sort">
+      <option value="smart">Smart (running first)</option>
+      <option value="name">Name</option>
+      <option value="cpu">CPU</option>
+      <option value="mem">Memory</option>
+      <option value="updated">Recently updated</option>
+      <option value="oldest">Oldest build</option>
+    </select>
+  </div>
+
+  <main id="main"><div class="empty">Scanning applications…</div></main>
+  </div>
+
+  <!-- AI Studio -->
+  <section id="view-studio" class="view-pane">
+    <div class="studio-layout">
+      <aside class="studio-side">
+        <div class="panel">
+          <div class="panel-hdr"><h3>Model &amp; Provider</h3></div>
+          <div class="field"><label>Provider</label>
+            <select class="sel" id="st-provider">
+              <option value="gemini">Google AI (Gemini API)</option>
+              <option value="muse">Meta Muse (api.meta.ai)</option>
+              <option value="grok">xAI Grok (api.x.ai)</option>
+              <option value="ollama-local">Ollama — Local Mac</option>
+              <option value="ollama-remote">Ollama — Remote / Ubuntu</option>
+            </select>
+          </div>
+          <div class="field"><label>Model</label>
+            <select class="sel" id="st-model"></select>
+          </div>
+          <div style="margin-bottom:10px"><span class="pill warn" id="st-status">Checking…</span></div>
+          <label class="row-wrap" style="font-size:12px;cursor:pointer">
+            <input type="checkbox" id="st-devtools" checked> Dev Tools (file/shell blocks)
+          </label>
+        </div>
+        <div class="panel" style="flex:1;display:flex;flex-direction:column;gap:8px">
+          <div class="panel-hdr" style="margin-bottom:2px"><h3>Attached Context</h3></div>
+          <div class="ctx-pills" id="st-ctx"><span class="muted">No files or notes attached yet.</span></div>
+          <div class="row-wrap" style="margin-top:auto">
+            <button class="btn sm" id="st-attach-note">+ Claude Note</button>
+            <button class="btn sm" id="st-attach-file">+ Local File</button>
+          </div>
+        </div>
+      </aside>
+      <div class="studio-main panel">
+        <div class="panel-hdr" style="margin-bottom:2px">
+          <h3>AI Studio — Web &amp; App Builder</h3>
+          <button class="btn sm" id="st-clear">Clear Chat</button>
+        </div>
+        <div class="chat-log" id="st-log"></div>
+        <div class="chat-compose">
+          <div class="chat-compose-row">
+            <textarea class="ta" id="st-prompt" placeholder="Ask Gemini or Ollama to build a web app, edit code, or analyze attached Claude notes… (Enter to send, Shift+Enter for newline)"></textarea>
+            <button class="btn primary" id="st-send" style="height:64px;padding:0 20px">Send ↵</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ollama & Models -->
+  <section id="view-ollama" class="view-pane">
+    <div class="ollama-layout" id="ollama-content"><div class="panel">Loading hardware &amp; Ollama diagnostics…</div></div>
+  </section>
+
+  <!-- Hermes Agent -->
+  <section id="view-hermes" class="view-pane">
+    <div class="ollama-layout" id="hermes-content"><div class="panel">Loading Hermes Agent status…</div></div>
+  </section>
+
+  <!-- Claude Notes -->
+  <section id="view-notes" class="view-pane">
+    <div class="split-layout">
+      <div class="panel list-col">
+        <div class="panel-hdr" style="margin-bottom:2px">
+          <h3>Claude Notes</h3>
+          <span class="row-wrap"><button class="btn sm" id="notes-refresh">↻</button><button class="btn sm primary" id="notes-new">+ New</button></span>
+        </div>
+        <input class="inp" id="notes-search" placeholder="Search ~/Documents/Claude/…">
+        <div class="row-wrap" id="notes-cats"></div>
+        <div class="item-list" id="notes-list"></div>
+      </div>
+      <div class="panel editor-col">
+        <div class="panel-hdr" style="margin-bottom:2px">
+          <h3 id="note-title" style="max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Select a Claude note</h3>
+          <span class="row-wrap">
+            <button class="btn sm" id="note-mode" disabled>Edit</button>
+            <button class="btn sm cyan" id="note-attach" disabled>Send to AI Studio</button>
+            <button class="btn sm primary" id="note-save" disabled>Save</button>
+          </span>
+        </div>
+        <div class="md-preview" id="note-preview"></div>
+        <textarea class="ta" id="note-editor" style="display:none"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- Local Files -->
+  <section id="view-files" class="view-pane">
+    <div class="split-layout">
+      <div class="panel list-col">
+        <div class="panel-hdr" style="margin-bottom:2px">
+          <h3>Local Files</h3>
+          <span class="pill" id="file-git">…</span>
+        </div>
+        <div class="bookmark-row" id="file-bookmarks"></div>
+        <div class="row-wrap">
+          <input class="inp" id="file-cwd" style="flex:1;min-width:0">
+          <button class="btn sm" id="file-go">Go</button>
+        </div>
+        <div class="row-wrap">
+          <button class="btn sm" id="file-new">+ File</button>
+          <button class="btn sm" id="file-mkdir">+ Folder</button>
+        </div>
+        <div class="item-list" id="file-list"></div>
+      </div>
+      <div class="panel editor-col">
+        <div class="panel-hdr" style="margin-bottom:2px">
+          <h3 id="file-title" style="max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Select a file</h3>
+          <span class="row-wrap">
+            <button class="btn sm cyan" id="file-preview" style="display:none">Preview HTML</button>
+            <button class="btn sm" id="file-reveal" disabled>Finder</button>
+            <button class="btn sm cyan" id="file-attach" disabled>Attach to AI</button>
+            <button class="btn sm primary" id="file-save" disabled>Save (⌘S)</button>
+          </span>
+        </div>
+        <textarea class="ta" id="file-editor" disabled placeholder="Open any text or code file to edit locally…"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- Terminal -->
+  <section id="view-terminal" class="view-pane">
+    <div class="panel" style="display:flex;flex-direction:column;gap:10px;flex:1;min-height:0">
+      <div class="panel-hdr" style="margin-bottom:0">
+        <h3>Local Terminal (zsh)</h3>
+        <span class="row-wrap">
+          <label class="muted">cwd</label>
+          <input class="inp" id="term-cwd" style="width:280px" placeholder="~/Documents/Claude">
+          <button class="btn sm danger" id="term-stop" style="display:none">Stop</button>
+          <button class="btn sm" id="term-clear">Clear</button>
+        </span>
+      </div>
+      <div class="row-wrap" id="term-chips">
+        <button class="btn sm" data-tcmd="sw_vers && uname -m && sysctl -n machdep.cpu.brand_string && df -h /">System Info</button>
+        <button class="btn sm" data-tcmd="which ollama node npm python3 git brew docker gcloud gemini claude || true">Check Dev Tools</button>
+        <button class="btn sm" data-tcmd="git status -sb 2>&1 || true">Git Status</button>
+        <button class="btn sm" data-tcmd="lsof -nP -iTCP -sTCP:LISTEN | head -n 30">Listening Ports</button>
+        <button class="btn sm" data-tcmd="ls -la ~/Documents/Claude/">List Claude Dir</button>
+      </div>
+      <pre class="term-out" id="term-out"></pre>
+      <div class="row-wrap">
+        <span class="muted" style="font-family:ui-monospace,Menlo,monospace">$</span>
+        <input class="inp" id="term-cmd" style="flex:1;font-family:ui-monospace,Menlo,monospace" placeholder="Type any zsh command and press Enter (↑/↓ for history)…">
+        <button class="btn primary" id="term-run">Run</button>
+      </div>
+    </div>
+  </section>
+
+  <footer><span id="foot"></span><span id="foot2"></span></footer>
+</div>
+
+<div id="toasts"></div>
+<div class="modal hidden" id="modal"><div class="card">
+  <h3 id="mTitle"></h3><div id="mBody"></div>
+  <div class="row"><button id="mCancel">Cancel</button><button id="mOk" class="danger">Quit</button></div>
+</div></div>
+
+<div class="modal modal-wide hidden" id="modal-preview"><div class="card">
+  <div class="panel-hdr"><h3>Sandboxed HTML Preview</h3><button class="btn sm" id="prev-close">Close</button></div>
+  <iframe id="preview-frame" class="preview-frame" sandbox="allow-scripts"></iframe>
+</div></div>
+
+<div class="modal modal-mid hidden" id="modal-settings"><div class="card">
+  <div class="panel-hdr"><h3>AI Dev OS Settings</h3><button class="btn sm" id="set-close">Close</button></div>
+  <div class="modal-body-scroll">
+    <div class="alert info">API keys are stored locally in <code id="set-cfgpath"></code> with <code>0600</code> permissions and sent server-side via curl stdin — never exposed to web pages or process lists.</div>
+    <div class="field"><label>Google AI (Gemini) API Key — <span id="set-gkey-status" class="muted"></span></label>
+      <div class="row-wrap"><input class="inp" type="password" id="set-gkey" placeholder="Paste new AIza… key (leave blank to keep existing)" style="flex:1">
+      <button class="btn sm" id="set-test-gemini">Verify &amp; Load Models</button>
+      <button class="btn sm danger" id="set-clear-key">Clear</button></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Default Gemini Model</label><input class="inp" id="set-gmodel" placeholder="gemini-3.5-flash-lite"></div>
+      <div class="field"><label>Gemini Temperature (0–2)</label><input class="inp" type="number" step="0.1" id="set-gtemp"></div>
+    </div>
+
+    <div class="field" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"><label>Meta Muse API Key — <span id="set-mkey-status" class="muted"></span></label>
+      <div class="row-wrap"><input class="inp" type="password" id="set-mkey" placeholder="Paste Meta Model API key (leave blank to keep existing)" style="flex:1">
+      <button class="btn sm" id="set-test-muse">Verify &amp; Load Models</button>
+      <button class="btn sm danger" id="set-clear-mkey">Clear</button></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Muse Base URL</label><input class="inp" id="set-murl" placeholder="https://api.meta.ai/v1"></div>
+      <div class="field"><label>Default Muse Model</label><input class="inp" id="set-mmodel" placeholder="muse-spark-1.3"></div>
+    </div>
+
+    <div class="field" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"><label>xAI Grok API Key — <span id="set-xkey-status" class="muted"></span></label>
+      <div class="row-wrap"><input class="inp" type="password" id="set-xkey" placeholder="Paste xai-… key (leave blank to keep existing)" style="flex:1">
+      <button class="btn sm" id="set-test-grok">Verify &amp; Load Models</button>
+      <button class="btn sm danger" id="set-clear-xkey">Clear</button></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Grok Base URL</label><input class="inp" id="set-xurl" placeholder="https://api.x.ai/v1"></div>
+      <div class="field"><label>Default Grok Model</label><input class="inp" id="set-xmodel" placeholder="grok-4.7"></div>
+    </div>
+    <div class="field"><label>System Prompt</label><textarea class="ta" id="set-sysprompt" rows="4"></textarea></div>
+    <div class="field">
+      <label class="row-wrap" style="cursor:pointer;color:var(--txt)"><input type="checkbox" id="set-fullaccess"> Allow full local machine access (Files &amp; Terminal shell, loopback + token auth only)</label>
+    </div>
+    <div class="field"><label>Default Workspace Roots (one per line; enforced if full access is off)</label><textarea class="ta" id="set-roots" rows="4"></textarea></div>
+  </div>
+  <div class="row"><button class="btn primary" id="set-save">Save Settings</button></div>
+</div></div>
+
+<script>
+"use strict";
+const TOKEN = "__SD_TOKEN__";
+window.SD_TOKEN = TOKEN;
+const OWNER = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let apps = [], byId = {}, sys = {}, filter = "all", sort = "smart", query = "", scannedAt = 0, lastKey = "", polling = false, insightActs = [];
+const noIcon = new Set();
+
+/* ---------- categories (first match wins; name and bundle id are tested) ---------- */
+const CATS = [
+  {id:"ai", label:"AI", icon:"✦", re:/chatgpt|claude|openai|anthropic|\bkiro\b|cursor|ollama|lm ?studio|copilot|perplexity|gemini|\bmuse\b|\bhermes\b|\bmsty\b|^jan$|gpt4all|windsurf|codeium|whisper|^poe$|diffusion ?bee|draw things|^pieces|granola|^otter|amazon q\b|amazon quick|aws quick|^quick$|\bgrok\b|mistral|deepseek|elevenlabs|notebooklm|comfyui|image playground|chatbox|enchanted|bolt ?ai|typingmind/i},
+  {id:"security", label:"Security", icon:"⛨", re:/1password|bitwarden|lastpass|dashlane|keeper|crowdstrike|falcon|defender|malwarebytes|little snitch|^lulu|globalprotect|cisco secure|anyconnect|secure client|zscaler|okta|tunnelblick|wireguard|nordvpn|expressvpn|proton ?vpn|mullvad|knockknock|blockblock|oversight|sentinel|jamf|self service|intune|company portal|yubico|authy|keychain|tailscale|cloudflare|netskope|forticlient|^f5|^passwords$|^santa$|kandji|wazuh|osquery/i},
+  {id:"dev", label:"Developer", icon:"⌘", re:/xcode|visual studio|vs ?code|^code$|terminal|iterm|\bwarp\b|docker|postman|insomnia|github|gitkraken|sourcetree|^tower|sublime|intellij|pycharm|webstorm|goland|rider|clion|datagrip|android studio|jetbrains|^utm$|parallels|vmware|virtualbox|wireshark|tableplus|dbeaver|sequel|^nova$|bbedit|textmate|^zed$|^fork$|transmit|cyberduck|filezilla|proxyman|charles|kaleidoscope|^dash$|hex fiend|script editor|automator|ghostty|kitty|alacritty|podman|orbstack|rancher/i},
+  {id:"browser", label:"Browsers", icon:"◎", re:/safari|chrome|firefox|\bedge\b|brave|^arc$|opera|vivaldi|chromium|^orion|duckduckgo|tor browser|^zen\b/i},
+  {id:"comms", label:"Communication", icon:"✉", re:/teams|slack|zoom|outlook|^mail$|messages|facetime|webex|discord|whatsapp|signal|telegram|skype|^spark|thunderbird|ringcentral|goto|chime|^phone$|mimestream|airmail/i},
+  {id:"work", label:"Productivity", icon:"▤", re:/microsoft (word|excel|powerpoint|onenote)|onedrive|^pages$|^numbers$|^keynote$|^notes$|reminders|^calendar$|notion|obsidian|evernote|todoist|^things|fantastical|omnifocus|^bear$|^craft|trello|asana|miro|lucid|clickup|airtable|acrobat|pdf expert|^preview$|^contacts$|freeform|stickies|textedit|^box\b|dropbox|google drive|loom|calculator|^clock$|^maps$|^weather$|^journal$|^home$|^news$|^stocks$|^tips$|^find my$|shortcuts/i},
+  {id:"media", label:"Creative & Media", icon:"♫", re:/^music$|^tv$|^photos$|quicktime|spotify|vlc|iina|adobe|photoshop|illustrator|premiere|lightroom|figma|sketch|affinity|pixelmator|garageband|imovie|final cut|logic pro|davinci|capcut|^obs|audacity|handbrake|podcasts|^books$|image capture|photo booth|screen studio|cleanshot|canva|blender|infuse|plex|kindle/i},
+  {id:"util", label:"Utilities", icon:"⚙", re:/raycast|alfred|rectangle|magnet|bartender|cleanmymac|unarchiver|keka|appcleaner|amphetamine|istat|^stats$|hidden ?bar|karabiner|bettertouchtool|^logi|displaylink|setapp|system settings|app store|activity monitor|disk utility|console|system information|migration assistant|bluetooth|audio midi|colorsync|digital color|grapher|screenshot|voiceover|time machine|font book|print center|screen sharing|launchpad|mission control|^siri$|^chess$|^apps$/i},
+  {id:"other", label:"Other", icon:"•", re:null},
+];
+const LABEL = Object.fromEntries([["all","All"],["running","Running"],["stopped","Not running"],["stale","Outdated"],...CATS.map(c=>[c.id,c.label])]);
+function classify(a){
+  for (const c of CATS) if (c.re && (c.re.test(a.name) || c.re.test(a.bundleId || ""))) return c.id;
+  return (/\/Utilities\//.test(a.path) || a.location === "system") ? "util" : "other";
+}
+const STALE_SECS = 2 * 365 * 86400;
+const isStale = a => a.location !== "system" && a.updated && (Date.now()/1000 - a.updated) > STALE_SECS;
+
+/* ---------- formatting ---------- */
+const fmtMB = mb => mb >= 1024 ? (mb/1024).toFixed(1) + " GB" : Math.round(mb) + " MB";
+const fmtBytes = b => b >= 1e12 ? (b/1e12).toFixed(2)+" TB" : b >= 1e9 ? (b/1e9).toFixed(0)+" GB" : (b/1e6).toFixed(0)+" MB";
+function fmtUptime(s){ const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; }
+function since(ts){ if(!ts) return ""; const d=(Date.now()/1000-ts)/86400;
+  return d < 1 ? "Built today" : d < 30 ? `Built ${Math.round(d)}d ago` : d < 365 ? `Built ${Math.round(d/30)}mo ago` : `Built ${(d/365).toFixed(1)}y ago`; }
+function health(a){ const s=a.status; if(s.state==="stopped") return "stopped"; if(s.cpu>=80) return "hot"; if(s.memMB>=2048) return "heavy"; return s.state; }
+const STATUS_TEXT = {stopped:"Not running", running:"Running", background:"Background only", hot:"High CPU", heavy:"High memory"};
+const rank = a => a.status.state === "running" ? 2 : a.status.state === "background" ? 1 : 0;
+const running = () => apps.filter(a => a.status.state !== "stopped");
+
+/* ---------- host browser (never bulk-quit the window you're looking at) ---------- */
+const UA = navigator.userAgent;
+const HOST_BROWSER = navigator.brave ? "Brave Browser" : /Edg\//.test(UA) ? "Microsoft Edge" : /Vivaldi/.test(UA) ? "Vivaldi"
+  : /Chrome\//.test(UA) ? "Google Chrome" : /Safari\//.test(UA) ? "Safari" : "";
+const isProtected = a => a.name === HOST_BROWSER || a.bundleId === "com.apple.finder";
+
+/* ---------- fuzzy matching ---------- */
+const ALIASES = {vscode:"visual studio code","vs code":"visual studio code",code:"visual studio code",chrome:"google chrome",
+  teams:"microsoft teams",word:"microsoft word",excel:"microsoft excel",powerpoint:"microsoft powerpoint",ppt:"microsoft powerpoint",
+  outlook:"microsoft outlook",onenote:"microsoft onenote",edge:"microsoft edge",gpt:"chatgpt",openai:"chatgpt",
+  settings:"system settings",preferences:"system settings",zoom:"zoom us",brave:"brave browser",activity:"activity monitor"};
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function subseq(q, s){ let i=0; for (const ch of s){ if (ch===q[i]) i++; if (i===q.length) return true; } return false; }
+function score(raw, a){
+  const q = norm(raw); if (!q) return 0;
+  const n = norm(a.name), cq = q.replace(/ /g,""), cn = n.replace(/ /g,"");
+  if (ALIASES[q] && n === ALIASES[q]) return 120;
+  if (n === q) return 100;
+  if (n.startsWith(q)) return 85;
+  if (n.split(" ").some(w => w.startsWith(q))) return 70;
+  if (n.includes(q)) return 60;
+  if (cn.includes(cq)) return 55;
+  if (cq.length >= 3 && norm(a.bundleId).replace(/ /g,"").includes(cq)) return 40;
+  if (cq.length >= 3 && subseq(cq, cn)) return 20;
+  return 0;
+}
+function findApp(q){
+  let best = null, bs = 0;
+  for (const a of apps){
+    const s = score(q, a);
+    if (s > bs || (s === bs && s > 0 && best && (rank(a) > rank(best) || (rank(a) === rank(best) && a.name.length < best.name.length)))) { bs = s; best = a; }
+  }
+  return bs >= 40 ? best : null;
+}
+const splitNames = s => s.split(/\s*(?:,|&|\+|\band\b|\bthen\b)\s*/i).map(x => x.trim()).filter(Boolean);
+
+/* ---------- API ---------- */
+async function getJSON(url){ const r = await fetch(url, {cache:"no-store"}); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function act(action, a, quiet){
+  try {
+    const r = await fetch("/api/" + action, {method:"POST", headers:{"Content-Type":"application/json","X-SD-Token":TOKEN}, body:JSON.stringify({id:a.id})});
+    const j = await r.json();
+    if (!quiet) toast(j.message || action, j.ok ? "" : "warn");
+    setTimeout(pollStatus, 1200); setTimeout(pollStatus, 3500);
+    return j;
+  } catch (e) { toast("Soda Desktop service unreachable", "bad"); }
+}
+async function loadApps(refresh){
+  try {
+    const j = await getJSON("/api/apps" + (refresh ? "?refresh=1" : ""));
+    apps = j.apps.map(a => ({...a, cat: classify(a)}));
+    byId = Object.fromEntries(apps.map(a => [a.id, a]));
+    sys = j.system || {}; scannedAt = j.scannedAt; lastKey = "";
+    setOnline(true); renderAll();
+  } catch (e) { setOnline(false); }
+}
+async function pollStatus(){
+  if (polling) return; polling = true;
+  try {
+    const j = await getJSON("/api/status");
+    for (const [id, s] of Object.entries(j.statuses)) if (byId[id]) byId[id].status = s;
+    sys = j.system || sys;
+    setOnline(true);
+    if (j.count !== apps.length || j.scannedAt !== scannedAt) await loadApps(false); else renderAll();
+  } catch (e) { setOnline(false); }
+  polling = false;
+}
+function setOnline(ok){ $("#offline").style.display = ok ? "none" : "block"; }
+
+/* ---------- rendering ---------- */
+function visible(){
+  let l = apps;
+  if (filter === "running") l = l.filter(a => a.status.state !== "stopped");
+  else if (filter === "stopped") l = l.filter(a => a.status.state === "stopped");
+  else if (filter === "stale") l = l.filter(isStale);
+  else if (filter !== "all") l = l.filter(a => a.cat === filter);
+  if (query) return l.map(a => [a, score(query, a)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1] || rank(y[0]) - rank(x[0])).map(x => x[0]);
+  const c = [...l];
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  if (sort === "cpu") c.sort((a, b) => b.status.cpu - a.status.cpu || byName(a, b));
+  else if (sort === "mem") c.sort((a, b) => b.status.memMB - a.status.memMB || byName(a, b));
+  else if (sort === "updated") c.sort((a, b) => b.updated - a.updated);
+  else if (sort === "oldest") c.sort((a, b) => (a.updated || 9e12) - (b.updated || 9e12));
+  else if (sort === "name") c.sort(byName);
+  else c.sort((a, b) => rank(b) - rank(a) || byName(a, b));
+  return c;
+}
+function iconHtml(a){
+  const letter = esc((a.name.match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase());
+  return noIcon.has(a.id) ? letter : `<img loading="lazy" alt="" src="/api/icon?id=${a.id}" data-id="${a.id}" data-fb="${letter}">`;
+}
+function meterHtml(a){
+  const s = a.status;
+  return s.state !== "stopped"
+    ? `<span>CPU ${s.cpu.toFixed(s.cpu < 10 ? 1 : 0)}%</span><span>${fmtMB(s.memMB)}</span><span>${s.procs} proc</span>`
+    : `<span>${since(a.updated)}</span>`;
+}
+function actsHtml(a){
+  return `<button data-act="launch" title="${a.status.state === "running" ? "Bring to front" : "Open"}">▶</button>` +
+    (a.status.state === "running" ? `<button data-act="quit" title="Quit">■</button>` : "") +
+    `<button data-act="reveal" title="Show in Finder">⌕</button>`;
+}
+function tile(a){
+  const tag = a.cat === "ai" ? " · <b>AI</b>" : "";
+  return `<div class="tile ${health(a)}" data-id="${a.id}" title="${esc(a.path)}">
+    <div class="ico">${iconHtml(a)}</div>
+    <div><div class="name">${esc(a.name)}</div><div class="ver">${a.version ? "v" + esc(a.version) : "&nbsp;"}${tag}</div></div>
+    <div class="st"><i class="dot"></i><span class="stt">${STATUS_TEXT[health(a)]}</span></div>
+    <div class="meter">${meterHtml(a)}</div>
+    <div class="acts">${actsHtml(a)}</div></div>`;
+}
+function render(){
+  const main = $("#main");
+  if (!apps.length) { main.innerHTML = `<div class="empty">Scanning applications…</div>`; lastKey = ""; return; }
+  const list = visible();
+  const key = [filter, sort, query, list.map(a => a.id + rank(a)).join(",")].join("|");
+  if (key === lastKey) { patch(list); return; }
+  lastKey = key;
+  if (!list.length) { main.innerHTML = `<div class="empty">No apps match${query ? ` “${esc(query)}”` : ""}.</div>`; return; }
+  let html = "";
+  if (filter === "all" && !query && sort === "smart") {
+    for (const c of CATS) {
+      const g = list.filter(a => a.cat === c.id); if (!g.length) continue;
+      const r = g.filter(a => a.status.state !== "stopped").length;
+      html += `<section><h2><span class="ci">${c.icon}</span>${c.label}<span class="cnt">${g.length} installed · ${r} running</span></h2><div class="grid">${g.map(tile).join("")}</div></section>`;
+    }
+  } else {
+    const title = query ? `Results for “${esc(query)}”` : LABEL[filter];
+    html = `<section><h2>${title}<span class="cnt">${list.length}</span></h2><div class="grid">${list.map(tile).join("")}</div></section>`;
+  }
+  const top = main.scrollTop; main.innerHTML = html; main.scrollTop = top;
+}
+function patch(list){
+  for (const a of list) {
+    const el = document.querySelector(`.tile[data-id="${a.id}"]`); if (!el) continue;
+    const h = health(a);
+    el.className = "tile " + h;
+    el.querySelector(".stt").textContent = STATUS_TEXT[h];
+    const m = meterHtml(a); const me = el.querySelector(".meter"); if (me.innerHTML !== m) me.innerHTML = m;
+    const ac = actsHtml(a); const ae = el.querySelector(".acts"); if (ae.innerHTML !== ac) ae.innerHTML = ac;
+  }
+}
+function renderFilters(){
+  const count = f => f === "all" ? apps.length : f === "running" ? running().length : f === "stale" ? apps.filter(isStale).length : apps.filter(a => a.cat === f).length;
+  const ids = ["all", "running", ...CATS.map(c => c.id), "stale"].filter(f => ["all","running"].includes(f) || count(f) > 0);
+  $("#filters").innerHTML = ids.map(f => `<button class="filter${f === filter ? " on" : ""}" data-f="${f}">${LABEL[f]}<span>${count(f)}</span></button>`).join("");
+}
+function stat(label, value, pct){
+  const cls = pct >= 90 ? "bad" : pct >= 75 ? "warn" : "";
+  return `<div class="stat"><label>${label}</label><b>${value}</b>${pct != null ? `<div class="bar"><i class="${cls}" style="width:${Math.min(100, pct).toFixed(0)}%"></i></div>` : ""}</div>`;
+}
+function renderSys(){
+  const s = sys; if (!s || !s.cpus) return;
+  const cpuPct = s.load && s.load.length ? s.load[0] / s.cpus * 100 : null;
+  const memPct = s.memTotal ? s.memUsed / s.memTotal * 100 : null;
+  const diskPct = s.diskTotal ? (1 - s.diskFree / s.diskTotal) * 100 : null;
+  let h = "";
+  h += stat("Apps running", `${apps.filter(a => a.status.state === "running").length} <span style="color:var(--mut);font-weight:400">/ ${apps.length}</span>`);
+  if (cpuPct != null) h += stat("CPU load", cpuPct.toFixed(0) + "%", cpuPct);
+  if (memPct != null) h += stat("Memory", `${fmtBytes(s.memUsed)} / ${fmtBytes(s.memTotal)}`, memPct);
+  if (diskPct != null) h += stat("Disk free", fmtBytes(s.diskFree), diskPct);
+  if (s.battery != null) h += stat("Battery", `${s.battery}%${/^(charging|charged|ac attached|finishing)/i.test(s.batteryState || "") ? " ⚡" : ""}`, 100 - s.battery);
+  if (s.uptime) h += stat("Uptime", fmtUptime(s.uptime));
+  $("#stats").innerHTML = h;
+}
+function buildInsights(){
+  const out = [], run = running();
+  const heavy = [...run].sort((a, b) => b.status.memMB - a.status.memMB)[0];
+  if (sys.memTotal) {
+    const pct = sys.memUsed / sys.memTotal * 100;
+    if (pct >= 85) out.push({lvl:"bad", t:`Memory is ${pct.toFixed(0)}% used${heavy ? ` — ${heavy.name} is the largest at ${fmtMB(heavy.status.memMB)}` : ""}`,
+      act: heavy && heavy.status.state === "running" && !isProtected(heavy) ? {label:"Quit " + heavy.name, fn:() => confirmQuit([heavy], heavy.name)} : null});
+  }
+  run.filter(a => a.status.cpu >= 80).sort((a, b) => b.status.cpu - a.status.cpu).slice(0, 2).forEach(a =>
+    out.push({lvl:"warn", t:`${a.name} is running hot at ${a.status.cpu.toFixed(0)}% CPU`, act: a.status.state === "running" && !isProtected(a) ? {label:"Quit", fn:() => confirmQuit([a], a.name)} : null}));
+  if (heavy && heavy.status.memMB >= 1536 && !out.some(o => o.t.includes(heavy.name)))
+    out.push({lvl:"warn", t:`${heavy.name} is using ${fmtMB(heavy.status.memMB)} across ${heavy.status.procs} processes`});
+  const ai = apps.filter(a => a.cat === "ai"), air = ai.filter(a => a.status.state !== "stopped");
+  out.push(ai.length ? {lvl:"", t:`${ai.length} AI app${ai.length > 1 ? "s" : ""} installed · ${air.length} running`, act:{label:"Show", fn:() => setFilter("ai")}}
+                     : {lvl:"", t:"No AI apps detected yet — ChatGPT, Claude, Kiro, Cursor or Ollama will appear here when installed"});
+  if (sys.battery != null && sys.battery <= 20 && !/^(charging|charged|ac attached)/i.test(sys.batteryState || "")) out.push({lvl:"bad", t:`Battery at ${sys.battery}% — plug in`});
+  if (sys.diskTotal && sys.diskFree / sys.diskTotal < 0.1) out.push({lvl:"warn", t:`Only ${fmtBytes(sys.diskFree)} of disk left`});
+  const stale = apps.filter(isStale);
+  if (stale.length) out.push({lvl:"", t:`${stale.length} non-system app${stale.length > 1 ? "s" : ""} built 2+ years ago — review for patching`, act:{label:"Review", fn:() => { setFilter("stale"); }}});
+  return out.slice(0, 5);
+}
+function renderInsights(){
+  insightActs = [];
+  $("#insights").innerHTML = buildInsights().map(i => {
+    let b = ""; if (i.act) { insightActs.push(i.act.fn); b = `<button data-i="${insightActs.length - 1}">${esc(i.act.label)}</button>`; }
+    return `<div class="chip ${i.lvl}">${esc(i.t)}${b}</div>`;
+  }).join("");
+}
+function renderFooter(){
+  const t = scannedAt ? new Date(scannedAt * 1000).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "—";
+  $("#foot").innerHTML = `${apps.length} apps on ${esc(sys.host || "this Mac")} · scanned ${t} · <a id="rescan">Rescan</a>`;
+  $("#foot2").textContent = `Loopback 127.0.0.1 · token-protected · Gemini only when selected${HOST_BROWSER && HOST_BROWSER !== "Safari" ? " · ⌘Q exits full screen" : ""}`;
+}
+function renderAll(){ renderSys(); renderFilters(); render(); renderInsights(); renderFooter(); if (window.SD_RENDER_STATUSBAR) window.SD_RENDER_STATUSBAR(); }
+window.SD_GET_APPS = () => apps;
+window.SD_ACT = (action, a, quiet) => act(action, a, quiet);
+function setFilter(f){ filter = f; renderFilters(); render(); }
+function setSort(s){ sort = s; $("#sort").value = s; render(); }
+
+/* ---------- UI helpers ---------- */
+function say(html){ $("#answer").innerHTML = html || ""; }
+function toast(msg, lvl){ const d = document.createElement("div"); d.className = "toast " + (lvl || ""); d.textContent = msg; $("#toasts").appendChild(d); setTimeout(() => d.remove(), 3800); }
+window.toast = toast;
+let modalFn = null;
+function confirmQuit(list, label){
+  if (!list.length) return say(`Nothing to quit${label ? " (" + esc(label) + ")" : ""}.`);
+  $("#mTitle").textContent = `Quit ${list.length} app${list.length > 1 ? "s" : ""}?`;
+  $("#mBody").innerHTML = `<ul>${list.map(a => `<li>${esc(a.name)} — ${fmtMB(a.status.memMB)}, ${a.status.cpu.toFixed(0)}% CPU</li>`).join("")}</ul><small style="color:var(--mut)">Apps quit gracefully and can still ask you to save.</small>`;
+  modalFn = async () => { for (const a of list) await act("quit", a, true); toast(`Asked ${list.length} app${list.length > 1 ? "s" : ""} to quit`); say(""); };
+  $("#modal").classList.remove("hidden"); $("#mOk").focus();
+}
+function closeModal(){ $("#modal").classList.add("hidden"); modalFn = null; $("#cmd").focus(); }
+
+/* ---------- command engine (local, rule-based) ---------- */
+const HELP = `Try <em>open slack and outlook</em> · <em>quit zoom</em> · <em>quit apps over 1 GB</em> · <em>quit idle apps</em> · <em>quit everything except chrome</em> · <em>what's using the most cpu?</em> · <em>is teams running?</em> · <em>show ai apps</em> · <em>where is xcode</em> · <em>rescan</em>`;
+function catFromWord(w){
+  w = norm(w).replace(/\b(apps?|applications?|the|my|all)\b/g, "").trim();
+  const map = {running:"running",open:"running",active:"running",stopped:"stopped",closed:"stopped","not running":"stopped",
+    ai:"ai",llm:"ai",dev:"dev",developer:"dev",development:"dev",code:"dev",coding:"dev",browser:"browser",browsers:"browser",web:"browser",
+    chat:"comms",comms:"comms",communication:"comms",messaging:"comms",email:"comms",productivity:"work",office:"work",work:"work",
+    security:"security",sec:"security",vpn:"security",media:"media",creative:"media",design:"media",music:"media",video:"media",
+    utilities:"util",utility:"util",utils:"util",tools:"util",system:"util",other:"other",old:"stale",stale:"stale",outdated:"stale","":"all",everything:"all"};
+  return map[w] ?? null;
+}
+async function launchMany(s){
+  const found = [], missing = [];
+  for (const n of splitNames(s)) { const a = findApp(n); a ? (found.includes(a) || found.push(a)) : missing.push(n); }
+  for (const a of found) await act("launch", a, true);
+  let msg = found.length ? `Opening <em>${found.map(a => esc(a.name)).join("</em>, <em>")}</em>.` : "";
+  if (missing.length) msg += ` Couldn't find ${missing.map(m => "“" + esc(m) + "”").join(", ")}.`;
+  say(msg.trim());
+}
+function quitCmd(rest){
+  let m;
+  const candidates = () => running().filter(a => a.status.state === "running" && !isProtected(a));
+  if ((m = rest.match(/(?:over|above|more than|>)\s*([\d.]+)\s*(gb|g|mb|m)\b/)))
+    { const mb = parseFloat(m[1]) * (m[2][0] === "g" ? 1024 : 1); return confirmQuit(candidates().filter(a => a.status.memMB >= mb), `over ${m[1]} ${m[2].toUpperCase()}`); }
+  if ((m = rest.match(/(?:over|above|more than|>)\s*([\d.]+)\s*%/)))
+    return confirmQuit(candidates().filter(a => a.status.cpu >= parseFloat(m[1])), `over ${m[1]}% CPU`);
+  if (/\b(idle|unused)\b/.test(rest))
+    return confirmQuit(candidates().filter(a => a.status.cpu < 0.5 && a.cat !== "security"), "idle");
+  if (/^(everything|all|every app)/.test(rest)) {
+    const ex = rest.match(/\b(?:except|but)\s+(.+)$/); const keep = ex ? splitNames(ex[1]).map(findApp).filter(Boolean) : [];
+    return confirmQuit(candidates().filter(a => !keep.includes(a) && a.cat !== "security"), "all running apps");
+  }
+  const targets = [], missing = [];
+  for (const n of splitNames(rest)) { const a = findApp(n); a ? targets.push(a) : missing.push(n); }
+  const live = targets.filter(a => a.status.state === "running"), idle = targets.filter(a => a.status.state !== "running");
+  live.forEach(a => act("quit", a, true));
+  say([live.length ? `Quitting <em>${live.map(a => esc(a.name)).join("</em>, <em>")}</em>.` : "",
+       idle.length ? `${idle.map(a => esc(a.name)).join(", ")} ${idle.length > 1 ? "aren't" : "isn't"} running.` : "",
+       missing.length ? `Couldn't find ${missing.map(x => "“" + esc(x) + "”").join(", ")}.` : ""].join(" ").trim());
+}
+function topBy(k){
+  const r = running().sort((a, b) => k === "cpu" ? b.status.cpu - a.status.cpu : b.status.memMB - a.status.memMB).slice(0, 3);
+  filter = "running"; setSort(k); renderFilters();
+  if (!r.length) return say("Nothing is running.");
+  say(`Top ${k === "cpu" ? "CPU" : "memory"}: ` + r.map(a => `<em>${esc(a.name)}</em> ${k === "cpu" ? a.status.cpu.toFixed(0) + "%" : fmtMB(a.status.memMB)}`).join(" · "));
+}
+function statusOf(n){
+  const a = findApp(n); if (!a) return say(`“${esc(n)}” isn't installed.`);
+  const s = a.status;
+  if (s.state === "stopped") return say(`<em>${esc(a.name)}</em> ${a.version ? "v" + esc(a.version) + " " : ""}is installed but not running.`);
+  say(`<em>${esc(a.name)}</em> is ${s.state === "running" ? "running" : "running background helpers only"} — ${s.cpu.toFixed(1)}% CPU, ${fmtMB(s.memMB)}, ${s.procs} process${s.procs > 1 ? "es" : ""}.`);
+}
+async function rescan(){ say("Rescanning applications…"); await loadApps(true); say(`Found <em>${apps.length}</em> apps.`); }
+function runCmd(raw){
+  const c = raw.trim().toLowerCase().replace(/[?.!]+$/, "").replace(/^(please|can you|could you|hey|ok)\s+/, "");
+  let m;
+  if (!c) return;
+  if (/^(help|\?|what can you do|commands)/.test(c)) return say(HELP);
+  if (/^(rescan|refresh|reload)\b/.test(c)) return rescan();
+  if ((m = c.match(/^(?:open|launch|start|run|fire up|boot up|focus|switch to|go to|bring up)\s+(.+)$/))) return launchMany(m[1]);
+  if ((m = c.match(/^(?:reveal|where is|where's|locate)\s+(.+)$/))) { const a = findApp(m[1]); return a ? act("reveal", a) : say(`Couldn't find “${esc(m[1])}”.`); }
+  if ((m = c.match(/^(?:quit|close|stop|exit|kill|shut down)\s+(.+)$/))) return quitCmd(m[1]);
+  if (/\b(cpu|processor)\b/.test(c)) return topBy("cpu");
+  if (/\b(memory|ram|mem)\b/.test(c)) return topBy("mem");
+  if (/how many/.test(c)) return say(`<em>${apps.filter(a => a.status.state === "running").length}</em> apps running · ${apps.length} installed.`);
+  if ((m = c.match(/^(?:is|are)\s+(.+?)\s+(?:running|open|up|on)$/)) || (m = c.match(/^(?:status(?: of)?|check)\s+(.+)$/))) return statusOf(m[1]);
+  if ((m = c.match(/^(?:show|list|filter)(?: me)?\s*(.*)$/))) { const f = catFromWord(m[1]); if (f) { setFilter(f); return say(`Showing <em>${LABEL[f]}</em>.`); } }
+  if (findApp(c)) return launchMany(c);
+  say(`I didn't catch that. ${HELP}`);
+}
+
+/* ---------- events ---------- */
+const inp = $("#cmd");
+inp.addEventListener("input", () => {
+  const v = inp.value.trim();
+  const isMeta = /^(quit|close|stop|kill|exit)\s+(everything|all|apps?\b|idle)|\b(cpu|memory|ram|how many|help|show|list|filter|rescan)\b|,|\band\b/i.test(v);
+  query = isMeta ? "" : v.replace(/^(open|launch|start|run|focus|switch to|reveal|where is|status of|status|check|is|quit|close|stop|kill|exit)\s+/i, "").replace(/\s+(running|open)\??$/i, "");
+  render();
+});
+inp.addEventListener("keydown", e => {
+  if (e.key === "Enter") { const v = inp.value; inp.value = ""; query = ""; runCmd(v); render(); }
+  else if (e.key === "Escape") { inp.value = ""; query = ""; say(""); setFilter("all"); }
+});
+document.addEventListener("keydown", e => {
+  if (!$("#modal").classList.contains("hidden")) { if (e.key === "Escape") closeModal(); if (e.key === "Enter" && modalFn) { const f = modalFn; closeModal(); f(); } return; }
+  if (window.SD_ACTIVE_TAB && window.SD_ACTIVE_TAB !== "apps") return;
+  if (document.activeElement === inp || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "/" || (e.key.length === 1 && /\S/.test(e.key))) { inp.focus(); if (e.key === "/") e.preventDefault(); }
+});
+document.addEventListener("error", e => {
+  const t = e.target;
+  if (t.tagName === "IMG" && t.dataset.fb) { noIcon.add(t.dataset.id); const s = document.createElement("span"); s.textContent = t.dataset.fb; t.replaceWith(s); }
+}, true);
+$("#main").addEventListener("click", e => {
+  const t = e.target.closest(".tile"); if (!t) return;
+  const a = byId[t.dataset.id]; if (!a) return;
+  const b = e.target.closest("button[data-act]");
+  if (b) { e.stopPropagation(); return b.dataset.act === "quit" ? confirmQuit([a], a.name) : act(b.dataset.act, a); }
+  act("launch", a);
+});
+$("#filters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { setFilter(b.dataset.f); say(""); } });
+$("#insights").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b && insightActs[b.dataset.i]) insightActs[b.dataset.i](); });
+$("#sort").addEventListener("change", e => setSort(e.target.value));
+$("#foot").addEventListener("click", e => { if (e.target.id === "rescan") rescan(); });
+$("#mCancel").onclick = closeModal;
+$("#mOk").onclick = () => { const f = modalFn; closeModal(); if (f) f(); };
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+$("#fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast("Full screen blocked by the browser", "warn"));
+
+/* ---------- clock & loops ---------- */
+function tick(){
+  const d = new Date(), h = d.getHours();
+  $("#time").textContent = d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+  $("#date").textContent = d.toLocaleDateString([], {weekday:"long", month:"long", day:"numeric"});
+  $("#greet").textContent = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}${OWNER ? ", " + OWNER : ""}`;
+}
+tick(); setInterval(tick, 1000);
+loadApps(false);
+setInterval(pollStatus, 3000);
+setInterval(() => loadApps(false), 300000);
+</script>
+<script src="/ai-os.js"></script>
+</body>
+</html>
