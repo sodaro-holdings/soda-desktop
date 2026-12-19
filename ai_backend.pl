@@ -134,7 +134,7 @@ sub cmd_out {
 
 sub which_bin {
     my ($name) = @_;
-    for my $dir (split(/:/, ($ENV{PATH} // '')), '/usr/local/bin', '/opt/homebrew/bin', "$HOME/.local/bin", "$HOME/.bun/bin", "$HOME/.ollama/bin", "$HOME/.hermes/bin", "$HOME/.hermes/venv/bin") {
+    for my $dir (split(/:/, ($ENV{PATH} // '')), '/usr/local/bin', '/opt/homebrew/bin', '/opt/local/bin', "$HOME/.local/bin", "$HOME/.bun/bin", "$HOME/.ollama/bin", "$HOME/.hermes/bin", "$HOME/.hermes/hermes-agent/.hermes/bin", "$HOME/.hermes/venv/bin") {
         next unless length $dir;
         my $cand = "$dir/$name";
         return $cand if -x $cand && !-d $cand;
@@ -266,11 +266,12 @@ sub default_config {
     my $mem = (cmd_out('/usr/sbin/sysctl', '-n', 'hw.memsize') =~ /(\d+)/)[0] || 0;
     my $mem_gb = $mem / (1024 ** 3);
     my $arch = cmd_out('/usr/bin/uname', '-m'); $arch =~ s/\s+//g;
+    my $is_intel = ($arch eq 'x86_64') ? 1 : 0;
     my $match = device_match_string($arch, $mem_gb);
     my $prof = load_device_profile($match);
     my $rec_threads = $cores > 1 ? $cores : 2;
     my $rec_ctx = ($mem_gb >= 24) ? 16384 : ($mem_gb >= 15) ? 8192 : 2048;
-    my $rec_model = ($mem_gb >= 24) ? 'qwen3.8:27b' : ($mem_gb >= 15) ? 'qwen3.8:9b' : 'qwen2.5-coder:1.5b';
+    my $rec_model = ($mem_gb >= 24 && !$is_intel) ? 'qwen3.8:27b' : ($mem_gb >= 15) ? ($is_intel ? 'qwen3.5:4b' : 'qwen3.5:9b') : 'qwen2.5-coder:1.5b';
 
     my $base = {
         deviceMatch => $match,
@@ -369,8 +370,8 @@ sub sanitize_config_for_client {
         hermes => {
             endpointMode    => $cfg->{hermes}{endpointMode} // 'ollama-local',
             customBaseUrl   => $cfg->{hermes}{customBaseUrl} // '',
-            model           => $cfg->{hermes}{model} // 'qwen3.8:27b',
-            contextLength   => 0 + ($cfg->{hermes}{contextLength} // 32768),
+            model           => $cfg->{hermes}{model} // $cfg->{ollama}{defaultModel} // 'qwen3.5:4b',
+            contextLength   => 0 + ($cfg->{hermes}{contextLength} // 16384),
             gatewayUrl      => $cfg->{hermes}{gatewayUrl} // 'http://127.0.0.1:8642',
             gatewayEnabled  => $cfg->{hermes}{gatewayEnabled} ? json_true() : json_false(),
             hasGatewayKey   => length($gwk) ? json_true() : json_false(),
@@ -436,15 +437,38 @@ sub recommended_models {
                 note => 'Fast Nous Research agentic model for lightweight tasks.',
             },
         );
+    } elsif ($mem_gb >= 15 && $is_intel) {
+        push @m, (
+            {
+                name => 'qwen3.5:4b', size => '~3.3 GB', role => 'Primary fast reasoning, coding & Hermes agent',
+                fit  => 'Best speed', source => 'Qwen 3.5',
+                note => 'Fast multimodal + tool-calling model tuned for 16 GB Intel CPU-only Macs.',
+            },
+            {
+                name => 'gemma4:e4b', size => '~5.5 GB', role => 'Multimodal edge assistant & reasoning',
+                fit  => 'Best fit', source => 'Google Gemma 4',
+                note => 'Compact Gemma 4 edge model with strong instruction following and headroom.',
+            },
+            {
+                name => 'hermes3:8b', size => '~4.7 GB', role => 'Hermes 3 agent & tool-calling',
+                fit  => 'Great fit', source => 'Nous Research',
+                note => 'Dedicated Nous Research tool-calling model for local Hermes workflows.',
+            },
+            {
+                name => 'gemma4:12b', size => '~8.0 GB', role => 'Deeper offline reasoning & agentic tasks',
+                fit  => 'Heavier (CPU)', source => 'Google Gemma 4',
+                note => 'High-capability 12B model; close heavy apps and unload when finished on 16 GB Intel.',
+            },
+        );
     } elsif ($mem_gb >= 15) {
         push @m, (
             {
-                name => 'qwen3.8:9b', size => '~6 GB', role => 'General reasoning & coding',
-                fit  => 'Best fit', source => 'Qwen 3.8',
-                note => 'Strong all-rounder for 16 GB RAM Macs.',
+                name => 'qwen3.5:9b', size => '~6.6 GB', role => 'General reasoning, vision & coding',
+                fit  => 'Best fit', source => 'Qwen 3.5',
+                note => 'Strong all-rounder for 16 GB Apple Silicon Macs.',
             },
             {
-                name => 'gemma4:e4b', size => '~5 GB', role => 'Fast local assistant',
+                name => 'gemma4:e4b', size => '~5.5 GB', role => 'Fast local multimodal assistant',
                 fit  => 'Great fit', source => 'Google Gemma 4',
                 note => 'Compact and capable local model.',
             },
@@ -496,7 +520,7 @@ sub env_diagnostics {
     }
 
     my %tools;
-    for my $t (qw(ollama hermes python3 perl git node npm bun brew docker gcloud gemini claude codex curl)) {
+    for my $t (qw(ollama hermes python3 perl git node npm bun brew port docker gcloud gemini claude codex curl)) {
         my $path = which_bin($t);
         $tools{$t} = { installed => length($path) ? json_true() : json_false(), path => $path };
     }
@@ -520,6 +544,8 @@ sub env_diagnostics {
         unless $tools{ollama}{installed};
     push @tips, "CPU-only Intel + ${mem_gb} GB RAM: stick to 1B\x{2013}3B quantized models (e.g., gemma3:1b, qwen2.5-coder:1.5b, hermes3:3b) locally, and use Google AI (Gemini) or a remote Ubuntu Ollama host for heavy builds."
         if $is_intel && $mem_gb <= 10;
+    push @tips, "CPU-only Intel + ${mem_gb} GB RAM: qwen3.5:4b and gemma4:e4b run fast locally with 8K context; unload larger models (12B) when idle to free RAM, or use Remote Ollama / Gemini for heavy builds."
+        if $is_intel && $mem_gb > 10 && $mem_gb < 24;
     push @tips, "Compact disk budget (${disk_free_gb} GB free): keep local model pulls around 1\x{2013}2 GB each."
         if $disk_free_gb > 0 && $disk_free_gb < 40;
     push @tips, "Running standalone Ollama CLI on macOS $os_ver (GUI app requires macOS 14+; CLI works cleanly in CPU mode)."
@@ -805,18 +831,31 @@ sub hermes_endpoint_for {
     return ($base ? "$base/v1" : '', $mode);
 }
 
+sub hermes_local_git_version {
+    my $repo = "$HERMES_DIR/hermes-agent";
+    return ('', '') unless -d "$repo/.git";
+    my $git = which_bin('git') || '/usr/bin/git';
+    return ('', '') unless -x $git;
+    my $tag = cmd_out($git, '-C', $repo, 'describe', '--tags', '--abbrev=0');
+    $tag =~ s/^\s+|\s+$//g;
+    my $head = cmd_out($git, '-C', $repo, 'rev-parse', '--short=8', 'HEAD');
+    $head =~ s/^\s+|\s+$//g;
+    return ($tag, $head);
+}
+
 sub hermes_update_info {
+    my ($git_tag, $git_head) = hermes_local_git_version();
     my $f = "$HERMES_DIR/.update_check";
-    return { available => json_false(), behind => 0, version => '', head => '', target => '' } unless -f $f;
+    return { available => json_false(), behind => 0, version => $git_tag, head => $git_head, target => '' } unless -f $f;
     my $raw = read_file_raw($f);
     my $j = eval { $J->decode($raw) };
-    return { available => json_false(), behind => 0, version => '', head => '', target => '' } unless ref $j eq 'HASH';
+    return { available => json_false(), behind => 0, version => $git_tag, head => $git_head, target => '' } unless ref $j eq 'HASH';
     my $behind = 0 + ($j->{behind} // 0);
     return {
         available => ($behind > 0) ? json_true() : json_false(),
         behind    => $behind,
-        version   => ($j->{ver} // ''),
-        head      => substr($j->{head} // '', 0, 8),
+        version   => ($j->{ver} || $git_tag),
+        head      => substr($j->{head} || $git_head, 0, 8),
         target    => substr($j->{target} // '', 0, 8),
         checkedAt => 0 + ($j->{ts} // 0),
     };
@@ -827,16 +866,16 @@ sub hermes_live_config_summary {
     return {} unless -f $f;
     my $raw = dec_utf8(read_file_raw($f) // '');
     my %info;
-    if ($raw =~ /^model:\s*\n((?:[ \t]+[^\n]*\n?)*)/m) {
+    if ($raw =~ /^model:\s*\n((?:(?:[ \t]+[^\n]*|[ \t]*)\n?)*)/m) {
         my $blk = $1;
-        $info{defaultModel} = $1 if $blk =~ /^\s+default:\s*["']?([^"'\n]+?)["']?\s*$/m;
-        $info{provider}     = $1 if $blk =~ /^\s+provider:\s*["']?([^"'\n]+?)["']?\s*$/m;
-        $info{baseUrl}      = $1 if $blk =~ /^\s+base_url:\s*["']?([^"'\n]+?)["']?\s*$/m;
+        $info{defaultModel} = $1 if $blk =~ /^[ \t]+default:\s*["']?([^"'\n]+?)["']?\s*$/m;
+        $info{provider}     = $1 if $blk =~ /^[ \t]+provider:\s*["']?([^"'\n]+?)["']?\s*$/m;
+        $info{baseUrl}      = $1 if $blk =~ /^[ \t]+base_url:\s*["']?([^"'\n]+?)["']?\s*$/m;
     }
-    if ($raw =~ /^updates:\s*\n((?:[ \t]+[^\n]*\n?)*)/m) {
+    if ($raw =~ /^updates:\s*\n((?:(?:[ \t]+[^\n]*|[ \t]*)\n?)*)/m) {
         my $blk = $1;
-        $info{updateCheck}     = ($1 eq 'true') ? json_true() : json_false() if $blk =~ /^\s+check:\s*(true|false)\s*$/m;
-        $info{preUpdateBackup} = ($1 eq 'true') ? json_true() : json_false() if $blk =~ /^\s+pre_update_backup:\s*(true|false)\s*$/m;
+        $info{updateCheck}     = ($1 eq 'true') ? json_true() : json_false() if $blk =~ /^[ \t]+check:\s*(true|false)\s*$/m;
+        $info{preUpdateBackup} = ($1 =~ /^(?:true|quick|full)$/i) ? json_true() : json_false() if $blk =~ /^[ \t]+pre_update_backup:\s*(true|false|quick|full|off)\s*$/mi;
     }
     return \%info;
 }
@@ -897,8 +936,8 @@ sub hermes_status {
         endpointError    => $ep_err,
         gatewayUrl       => $gw_url,
         gatewayReachable => $gw_up ? json_true() : json_false(),
-        model            => $cfg->{hermes}{model} // 'qwen3.8:27b',
-        contextLength    => 0 + ($cfg->{hermes}{contextLength} // 32768),
+        model            => $cfg->{hermes}{model} // $cfg->{ollama}{defaultModel} // 'qwen3.5:4b',
+        contextLength    => 0 + ($cfg->{hermes}{contextLength} // 16384),
         update           => hermes_update_info(),
         liveConfig       => hermes_live_config_summary(),
     };
@@ -908,48 +947,49 @@ sub hermes_write_config {
     my ($cfg) = @_;
     make_path($HERMES_DIR);
     my ($ep_url, $mode) = hermes_endpoint_for($cfg);
-    my $model = $cfg->{hermes}{model} // 'qwen3.8:27b';
-    my $ctx   = int($cfg->{hermes}{contextLength} // 32768);
+    my $model = $cfg->{hermes}{model} // $cfg->{ollama}{defaultModel} // 'qwen3.5:4b';
+    my $ctx   = int($cfg->{hermes}{contextLength} // 16384);
     my $gw_en = $cfg->{hermes}{gatewayEnabled} ? 'true' : 'false';
     my $upd_chk = (exists $cfg->{hermes}{updateCheck} ? ($cfg->{hermes}{updateCheck} ? 'true' : 'false') : 'true');
-    my $upd_bak = $cfg->{hermes}{preUpdateBackup} ? 'true' : 'false';
-    my $provider_name = ($mode eq 'ollama-local' || $mode eq 'ollama-remote') ? 'ollama-launch'
+    my $upd_bak = $cfg->{hermes}{preUpdateBackup} ? 'quick' : 'off';
+    my $provider_name = ($mode eq 'ollama-local' || $mode eq 'ollama-remote') ? 'ollama'
                       : $mode eq 'gemini' ? 'gemini' : 'custom';
+    my $ollama_ctx = int($cfg->{ollama}{numCtx} // $ctx);
 
     my $cfg_path = "$HERMES_DIR/config.yaml";
     if (-f $cfg_path) {
-        # Preserve existing Hermes v0.21+ config.yaml sections; back up and patch model + updates in-place.
+        # Preserve existing Hermes v0.21+/v1.0+ config.yaml sections; back up and patch model + updates in-place.
         my $orig = dec_utf8(read_file_raw($cfg_path) // '');
         write_file_atomic("$cfg_path.bak", encode('UTF-8', $orig), 0600);
         my $patched = $orig;
-        if ($patched =~ /^model:\s*\n((?:[ \t]+[^\n]*\n?)*)/m) {
+        if ($patched =~ /^model:\s*\n((?:(?:[ \t]+[^\n]*|[ \t]*)\n?)*)/m) {
             my $blk = $1;
-            if ($blk =~ /^\s+default:/m) { $blk =~ s/^(\s+default:).*$/$1 $model/m; }
+            if ($blk =~ /^[ \t]+default:/m) { $blk =~ s/^([ \t]+default:).*$/$1 $model/m; }
             else { $blk .= "  default: $model\n"; }
-            $blk =~ s/^\s+name:.*\n//mg;
-            if ($blk =~ /^\s+provider:/m) { $blk =~ s/^(\s+provider:).*$/$1 $provider_name/m; }
+            $blk =~ s/^[ \t]+name:.*\n//mg;
+            if ($blk =~ /^[ \t]+provider:/m) { $blk =~ s/^([ \t]+provider:).*$/$1 $provider_name/m; }
             else { $blk .= "  provider: $provider_name\n"; }
             if (length $ep_url) {
-                if ($blk =~ /^\s+base_url:/m) { $blk =~ s/^(\s+base_url:).*$/$1 $ep_url/m; }
+                if ($blk =~ /^[ \t]+base_url:/m) { $blk =~ s/^([ \t]+base_url:).*$/$1 $ep_url/m; }
                 else { $blk .= "  base_url: $ep_url\n"; }
             }
-            $patched =~ s/^model:\s*\n(?:[ \t]+[^\n]*\n?)*/"model:\n$blk"/me;
+            if ($blk =~ /^[ \t]+context_length:/m) { $blk =~ s/^([ \t]+context_length:).*$/$1 $ctx/m; }
+            else { $blk .= "  context_length: $ctx\n"; }
+            if ($provider_name eq 'ollama') {
+                if ($blk =~ /^[ \t]+ollama_num_ctx:/m) { $blk =~ s/^([ \t]+ollama_num_ctx:).*$/$1 $ollama_ctx/m; }
+                else { $blk .= "  ollama_num_ctx: $ollama_ctx\n"; }
+            }
+            $patched =~ s/^model:\s*\n(?:(?:[ \t]+[^\n]*|[ \t]*)\n?)*/"model:\n$blk"/me;
         }
-        if ($patched =~ /^updates:\s*\n((?:[ \t]+[^\n]*\n?)*)/m) {
+        if ($patched =~ /^updates:\s*\n((?:(?:[ \t]+[^\n]*|[ \t]*)\n?)*)/m) {
             my $ublk = $1;
-            if ($ublk =~ /^\s+check:/m) { $ublk =~ s/^(\s+check:).*$/$1 $upd_chk/m; }
+            if ($ublk =~ /^[ \t]+check:/m) { $ublk =~ s/^([ \t]+check:).*$/$1 $upd_chk/m; }
             else { $ublk .= "  check: $upd_chk\n"; }
-            if ($ublk =~ /^\s+pre_update_backup:/m) { $ublk =~ s/^(\s+pre_update_backup:).*$/$1 $upd_bak/m; }
+            if ($ublk =~ /^[ \t]+pre_update_backup:/m) { $ublk =~ s/^([ \t]+pre_update_backup:).*$/$1 $upd_bak/m; }
             else { $ublk .= "  pre_update_backup: $upd_bak\n"; }
-            $patched =~ s/^updates:\s*\n(?:[ \t]+[^\n]*\n?)*/"updates:\n$ublk"/me;
+            $patched =~ s/^updates:\s*\n(?:(?:[ \t]+[^\n]*|[ \t]*)\n?)*/"updates:\n$ublk"/me;
         } else {
             $patched .= "\nupdates:\n  backup_keep: 5\n  check: $upd_chk\n  non_interactive_local_changes: stash\n  pre_update_backup: $upd_bak\n";
-        }
-        if ($provider_name eq 'ollama-launch' && $patched =~ /^  ollama-launch:\s*\n((?:    [^\n]*\n?)*)/m) {
-            my $oblk = $1;
-            $oblk =~ s/^(    default_model:).*$/$1 $model/m;
-            $oblk =~ s/^(    api:).*$/$1 $ep_url/m if length $ep_url;
-            $patched =~ s/^  ollama-launch:\s*\n(?:    [^\n]*\n?)*/"  ollama-launch:\n$oblk"/me;
         }
         write_file_atomic($cfg_path, encode('UTF-8', $patched), 0600);
     } else {
@@ -962,6 +1002,7 @@ model:
   default: $model
   provider: $provider_name
   context_length: $ctx
+  ollama_num_ctx: $ollama_ctx
 terminal:
   backend: local
 updates:
@@ -1595,6 +1636,10 @@ sub handle {
             ($latest = $rel->{json}{tag_name} // '') =~ s/^v//;
             $url = $rel->{json}{html_url} || $url;
         }
+        my $cached_zip = '';
+        for my $z (sort { (stat($b))[9] <=> (stat($a))[9] } glob("$HOME/Library/Caches/ollama/updates/*/Ollama-darwin.zip")) {
+            if (-f $z && -s $z) { $cached_zip = $z; last; }
+        }
         my $has_upd = (length($local_ver) && length($latest) && $local_ver ne $latest) ? 1 : 0;
         $send_json->($fh, 200, {
             ok              => json_true(),
@@ -1603,6 +1648,7 @@ sub handle {
             updateAvailable => $has_upd ? json_true() : json_false(),
             releaseUrl      => $url,
             ollamaApp       => (-d '/Applications/Ollama.app') ? json_true() : json_false(),
+            cachedUpdate    => length($cached_zip) ? json_true() : json_false(),
             error           => $rel->{ok} ? '' : ($rel->{error} || 'Could not check GitHub releases'),
         });
         return 1;
@@ -1618,7 +1664,43 @@ sub handle {
             } elsif (length $brew && cmd_out($brew, 'list', '--formula', 'ollama') =~ /ollama/i) {
                 $cmd = "$brew upgrade ollama";
             } elsif (-d '/Applications/Ollama.app') {
-                $cmd = 'open -a /Applications/Ollama.app && echo "Opened Ollama.app — use the menu bar icon to apply any pending app update, or install via brew cask."';
+                $cmd = <<'SH';
+set -euo pipefail
+CUR=$(/usr/local/bin/ollama --version 2>/dev/null | sed -nE 's/.*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n1 || true)
+TAG=$(curl -fsSL -H "User-Agent: SodaDesktop" https://api.github.com/repos/ollama/ollama/releases/latest | sed -nE 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/p' | head -n1)
+VER="${TAG#v}"
+echo "Current Ollama: ${CUR:-unknown} | Latest: ${VER:-unknown}"
+if [ -n "$CUR" ] && [ -n "$VER" ] && [ "$CUR" = "$VER" ]; then
+  echo "Ollama v$CUR is already up to date."
+  exit 0
+fi
+ZIP=""
+for Z in "$HOME"/Library/Caches/ollama/updates/*/Ollama-darwin.zip; do
+  [ -f "$Z" ] || continue
+  ZVER=$(unzip -p "$Z" Ollama.app/Contents/Info.plist 2>/dev/null | plutil -p - 2>/dev/null | sed -nE 's/.*"CFBundleShortVersionString" => "([^"]+)".*/\1/p' | head -n1 || true)
+  if [ -n "$ZVER" ] && [ "$ZVER" = "$VER" ]; then ZIP="$Z"; break; fi
+done
+TMP=$(mktemp -d /tmp/sd-ollama-upd.XXXXXX)
+trap 'rm -rf "$TMP"' EXIT
+if [ -z "$ZIP" ]; then
+  [ -n "$TAG" ] || { echo "Could not resolve latest Ollama release tag"; exit 1; }
+  ZIP="$TMP/Ollama-darwin.zip"
+  echo "Downloading Ollama $TAG..."
+  curl -fL "https://github.com/ollama/ollama/releases/download/${TAG}/Ollama-darwin.zip" -o "$ZIP"
+else
+  echo "Using cached Ollama bundle: $ZIP"
+fi
+ditto -xk "$ZIP" "$TMP"
+[ -d "$TMP/Ollama.app" ] || { echo "Ollama.app not found in archive"; exit 1; }
+osascript -e 'tell application "Ollama" to quit' >/dev/null 2>&1 || true
+sleep 2
+pkill -x ollama >/dev/null 2>&1 || true
+mv /Applications/Ollama.app "$TMP/Ollama.prev.app"
+mv "$TMP/Ollama.app" /Applications/Ollama.app
+open -a /Applications/Ollama.app
+sleep 3
+/usr/local/bin/ollama --version
+SH
             } else {
                 $cmd = 'curl -fsSL https://ollama.com/install.sh | sh';
             }
@@ -1716,10 +1798,106 @@ sub handle {
         $send_json->($fh, 200, { ok => json_true(), message => 'Sent stop signal to Hermes gateway' });
         return 1;
     }
+    if ($m eq 'GET' && $p eq '/api/hermes/update-check') {
+        my $bin = which_bin('hermes');
+        my ($git_tag, $git_head) = hermes_local_git_version();
+        my $local_ver = '';
+        if (length $bin) {
+            my $out = cmd_out($bin, '--version');
+            $local_ver = $1 if $out =~ /v?(\d+\.\d+\.\d+)/;
+        }
+        if (!length($local_ver) && length($git_tag)) {
+            ($local_ver = $git_tag) =~ s/^v//;
+        }
+        my $rel = curl_json({
+            method  => 'GET',
+            url     => 'https://api.github.com/repos/NousResearch/hermes-agent/releases/latest',
+            headers => ['User-Agent: SodaDesktop', 'Accept: application/vnd.github+json'],
+            timeout => 8,
+        });
+        my $latest = '';
+        my $url = 'https://github.com/NousResearch/hermes-agent/releases';
+        if ($rel->{ok} && ref $rel->{json} eq 'HASH') {
+            ($latest = $rel->{json}{tag_name} // '') =~ s/^v//;
+            $url = $rel->{json}{html_url} || $url;
+        }
+        my $has_upd = (length($latest) && (!length($local_ver) || $local_ver ne $latest)) ? 1 : 0;
+        $send_json->($fh, 200, {
+            ok              => json_true(),
+            localVersion    => $local_ver,
+            latestVersion   => $latest,
+            gitHead         => $git_head,
+            updateAvailable => $has_upd ? json_true() : json_false(),
+            releaseUrl      => $url,
+            error           => $rel->{ok} ? '' : ($rel->{error} || 'Could not check GitHub releases'),
+        });
+        return 1;
+    }
+    if ($m eq 'POST' && $p eq '/api/hermes/install') {
+        my $job = spawn_job('hermes_install', {}, sub {
+            my ($ofh, $ofile) = tempfile('sdhminXXXXXX', DIR => $CACHE_DIR, UNLINK => 0);
+            close $ofh;
+            my $cmd = <<'SH';
+set -eo pipefail
+for D in "$HOME/pinokio/bin/miniforge" "/usr/local/opt/openssl@3" "/opt/homebrew/opt/openssl@3" "/opt/local"; do
+  if [ -f "$D/include/openssl/ssl.h" ]; then
+    export OPENSSL_DIR="$D"
+    export OPENSSL_INCLUDE_DIR="$D/include"
+    export OPENSSL_LIB_DIR="$D/lib"
+    [ -d "$D/lib/pkgconfig" ] && export PKG_CONFIG_PATH="$D/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+    break
+  fi
+done
+curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --channel stable --non-interactive --no-gateway-service
+if [ -n "${OPENSSL_LIB_DIR:-}" ]; then
+  for SO in "$HOME"/.hermes/installs/*/environments/*/venv/lib/python*/site-packages/cryptography/hazmat/bindings/_rust.abi3.so; do
+    [ -f "$SO" ] && install_name_tool -add_rpath "$OPENSSL_LIB_DIR" "$SO" 2>/dev/null || true
+  done
+fi
+SH
+            my $spid = fork();
+            if (!defined $spid) { unlink $ofile; return { status => 'error', error => 'fork failed' }; }
+            if ($spid == 0) {
+                eval { setpgid(0, 0) };
+                $ENV{PATH} = "$HOME/.local/bin:$HOME/.hermes/bin:$HOME/.hermes/hermes-agent/.hermes/bin:/opt/local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
+                open(STDIN, '<', '/dev/null');
+                open(STDOUT, '>', $ofile);
+                open(STDERR, '>&', \*STDOUT);
+                exec('/bin/zsh', '-lc', $cmd) or _exit(127);
+            }
+            my $deadline = time() + 600;
+            my $timed_out = 0;
+            while (1) {
+                my $rpid = waitpid($spid, POSIX::WNOHANG());
+                last if $rpid == $spid || $rpid < 0;
+                if (time() > $deadline) {
+                    $timed_out = 1;
+                    kill('TERM', -$spid);
+                    select(undef, undef, undef, 0.3);
+                    kill('KILL', -$spid) if kill(0, $spid);
+                    waitpid($spid, 0);
+                    last;
+                }
+                select(undef, undef, undef, 0.25);
+            }
+            my $exit = $timed_out ? 124 : ($? >> 8);
+            my $out = read_file_raw($ofile, 524_288) // '';
+            unlink $ofile;
+            return {
+                status   => ($exit == 0 ? 'done' : 'error'),
+                exitCode => 0 + $exit,
+                timedOut => $timed_out ? json_true() : json_false(),
+                output   => dec_utf8($out),
+                error    => ($exit == 0 ? '' : "Hermes installer exited with code $exit"),
+            };
+        });
+        $send_json->($fh, 200, { ok => json_true(), job => $job });
+        return 1;
+    }
     if ($m eq 'POST' && $p eq '/api/hermes/update') {
         my $bin = which_bin('hermes');
         unless (length $bin) {
-            $send_json->($fh, 400, { ok => json_false(), error => 'Hermes CLI is not installed yet.' });
+            $send_json->($fh, 400, { ok => json_false(), error => 'Hermes CLI is not installed yet. Click Install / Repair CLI first.' });
             return 1;
         }
         my $job = spawn_job('hermes_update', {}, sub {
@@ -1729,12 +1907,23 @@ sub handle {
             if (!defined $spid) { unlink $ofile; return { status => 'error', error => 'fork failed' }; }
             if ($spid == 0) {
                 eval { setpgid(0, 0) };
+                $ENV{PATH} = "$HOME/.local/bin:$HOME/.hermes/bin:$HOME/.hermes/hermes-agent/.hermes/bin:/opt/local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
+                for my $ossl ("$HOME/pinokio/bin/miniforge", '/usr/local/opt/openssl@3', '/opt/homebrew/opt/openssl@3', '/opt/local') {
+                    if (-f "$ossl/include/openssl/ssl.h") {
+                        $ENV{OPENSSL_DIR} = $ossl;
+                        $ENV{OPENSSL_INCLUDE_DIR} = "$ossl/include";
+                        $ENV{OPENSSL_LIB_DIR} = "$ossl/lib";
+                        $ENV{PKG_CONFIG_PATH} = "$ossl/lib/pkgconfig" . (length($ENV{PKG_CONFIG_PATH} // '') ? ":$ENV{PKG_CONFIG_PATH}" : '') if -d "$ossl/lib/pkgconfig";
+                        last;
+                    }
+                }
                 open(STDIN, '<', '/dev/null');
                 open(STDOUT, '>', $ofile);
                 open(STDERR, '>&', \*STDOUT);
-                exec { $bin } $bin, 'update' or _exit(127);
+                my $ucmd = '"' . $bin . '" update; rc=$?; if [ $rc -eq 0 ] && [ -n "${OPENSSL_LIB_DIR:-}" ]; then for SO in "$HOME"/.hermes/installs/*/environments/*/venv/lib/python*/site-packages/cryptography/hazmat/bindings/_rust.abi3.so; do [ -f "$SO" ] && install_name_tool -add_rpath "$OPENSSL_LIB_DIR" "$SO" 2>/dev/null || true; done; fi; exit $rc';
+                exec('/bin/zsh', '-lc', $ucmd) or _exit(127);
             }
-            my $deadline = time() + 300;
+            my $deadline = time() + 480;
             my $timed_out = 0;
             while (1) {
                 my $rpid = waitpid($spid, POSIX::WNOHANG());

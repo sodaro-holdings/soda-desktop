@@ -1,6 +1,6 @@
 # Soda Desktop — AI Dev OS
 
-A full-screen launcher and local AI development OS for this Mac. It keeps the original Soda Desktop live app launcher and adds integrated **AI Studio (Google AI Gemini + local/remote Ollama)**, **Ollama & Models management**, a **Claude Notes vault**, a **Local Files & Git editor**, and an async **zsh Terminal** — running on stock macOS Perl + curl with zero extra dependencies.
+A full-screen launcher and local AI development OS for this Mac. It keeps the original Soda Desktop live app launcher and adds integrated **AI Studio (Google AI Gemini, Meta Muse, xAI Grok + local/remote Ollama)**, **Ollama & Models management**, a **Claude Notes vault**, a **Local Files & Git editor**, and an async **zsh Terminal** — running on stock macOS Perl + curl with zero extra dependencies.
 
 ## Install / Update
 Double-click **Install Soda Desktop.command**. It:
@@ -19,14 +19,22 @@ Soda Desktop stores reusable hardware-class presets in `device-configs/<matchStr
 | Matching String | Target Devices | Default Ollama / Hermes Model | Context (`num_ctx` / Hermes) |
 |---|---|---|---|
 | `arm64-32gb` | Apple Silicon Macs with 24+ GB RAM (e.g., M1 Max 32 GB) | `qwen3.8:27b` | `16384` / `32768` |
-| `arm64-16gb` | Apple Silicon Macs with 12–23 GB RAM | `qwen3.8:9b` | `8192` / `16384` |
+| `arm64-16gb` | Apple Silicon Macs with 12–23 GB RAM | `qwen3.5:9b` | `8192` / `16384` |
+| `x86_64-16gb` | Intel Macs with 12–23 GB RAM (e.g., Core i9-9880H 16 GB, CPU-only) | `qwen3.5:4b` (+ `gemma4:e4b`) | `8192` / `16384` |
 | `x86_64-8gb` | Intel Macs with ≤10 GB RAM (e.g., Intel i5 / 8 GB / macOS 13.7.8) | `qwen2.5-coder:1.5b` / `hermes3:3b` | `2048` / `4096` |
 
 - **Auto-match on update:** Running `Install Soda Desktop.command` computes `<arch>-<ramTier>` automatically and applies the matching preset while preserving saved API keys.
 - **Explicit profile update:** Call with `--profile <matchString>`, e.g.:
   - `bash "$HOME/Documents/Claude/Soda Desktop/Install Soda Desktop.command" --profile arm64-32gb`
+  - `bash "$HOME/Documents/Claude/Soda Desktop/Install Soda Desktop.command" --profile x86_64-16gb`
   - `bash "$HOME/Documents/Claude/Soda Desktop/Install Soda Desktop.command" --profile x86_64-8gb`
 - **From the UI:** Use **Apply `<matchString>`** or **Save Profile** in the **Ollama & Models** tab (or `POST /api/device/apply-profile` / `POST /api/device/save-profile`).
+
+## Theme: Auto, Light, Dark
+- **One button** in the header, left of ⚙. Each click cycles **Auto → Light → Dark → Auto**. The icon shows the current mode: half-circle = Auto, sun = Light, moon = Dark.
+- **Auto** follows the macOS appearance (System Settings › Appearance) and switches live when macOS does, including Auto appearance at sunset.
+- **Remembered:** the choice is kept in the dashboard window and applied before the page paints, so it never flashes the wrong theme.
+- **Where it lives:** the light colours are in the `<style id="sd-theme">` block in `index.html`. Pre-theme copies of `index.html` and `ai-os.js` are in `backup-before-theme/`.
 
 ## Views (shortcuts `⌘1`–`⌘7`, Settings `⌘,`)
 | Tab | Purpose |
@@ -43,7 +51,7 @@ Soda Desktop stores reusable hardware-class presets in `device-configs/<matchStr
 | File | Purpose |
 |---|---|
 | `launcher.pl` | Local HTTP service on `127.0.0.1:8787`. App scan/status/launch/quit/reveal + delegates AI OS API routes. |
-| `ai_backend.pl` | Zero-dependency Perl backend for settings, hardware diagnostics, Ollama proxy, Gemini API proxy, async job runner, Claude Notes, local Files/Git, and zsh Terminal. |
+| `ai_backend.pl` | Zero-dependency Perl backend for settings, hardware diagnostics, Ollama proxy, Gemini / Meta Muse / xAI Grok API proxy, async job runner, Claude Notes, local Files/Git, and zsh Terminal. |
 | `index.html` | Unified dashboard shell (Apps + AI Dev OS tabs + preview/settings modals). |
 | `ai-os.css` / `ai-os.js` | Styling and client logic for the AI Dev OS modules. |
 | `open-ui.sh` | Opens the dashboard in kiosk mode in Chrome, Edge, Brave or Vivaldi (separate profile). Falls back to Safari full screen. |
@@ -56,11 +64,22 @@ Soda Desktop stores reusable hardware-class presets in `device-configs/<matchStr
 
 ## Security
 - Listens on loopback `127.0.0.1` only and rejects any non-loopback `Host` header (blocks DNS rebinding).
-- Every app action and every AI/Ollama/Gemini/Notes/Files/Shell/Settings/Jobs endpoint requires the random per-boot `X-SD-Token` header.
+- Every app action and every AI/Ollama/Gemini/Meta/xAI/Hermes/Notes/Files/Shell/Settings/Jobs endpoint requires the random per-boot `X-SD-Token` header.
 - File and shell access are enabled by default inside the token-protected local UI and can be restricted to specific workspace roots in Settings (`Allow full local machine access`).
 - macOS privacy permissions (Documents, Full Disk Access, Automation) are respected as configured in System Settings.
 - Generated HTML previews run inside `<iframe sandbox="allow-scripts">`.
-- Requests leave this Mac only when you explicitly call **Google AI (Gemini)** or a **Remote Ollama** URL.
+- **What leaves this Mac.** Everything else stays local, and none of these send your files or notes unless you attach them to a chat.
+
+  | Service | Address | When |
+  |---|---|---|
+  | Google AI (Gemini) | `generativelanguage.googleapis.com` | You chat or **Verify & Load Models** with Gemini. Sends the prompt, chat history and any attached notes or files, with your API key. |
+  | Meta Muse | `api.meta.ai` | Same, when Meta Muse is the provider. |
+  | xAI Grok | `api.x.ai` | Same, when xAI Grok is the provider. |
+  | Remote Ollama | the URL you set | Chats and model actions with the Remote target. It is also polled **automatically** for status when the dashboard opens or the Ollama tab refreshes, whenever a Remote URL is saved. |
+  | GitHub | `api.github.com` | **Check Update** in Ollama & Models or Hermes: asks for the latest release number. Only that request is sent (plus your IP address, as with any web request). |
+  | Ollama | `ollama.com`, `github.com` | **Update Ollama**: downloads the new version. |
+  | Nous Research | `hermes-agent.nousresearch.com`, `github.com` | **Install Hermes** runs its install script; **Update Hermes** runs `hermes update`. |
+  | Hermes Agent | per `~/.hermes/config.yaml` | Once installed, the Hermes CLI and Gateway call whatever model providers you configure there. Soda Desktop doesn't control that traffic. |
 
 ## Notes
 - "After boot" means after you log in, because LaunchAgents start at login. To launch straight from a cold boot, turn on automatic login in System Settings → Users & Groups. FileVault must be off for this.

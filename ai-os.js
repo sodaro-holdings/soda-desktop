@@ -17,9 +17,11 @@ const S = {
   ollamaUpdate: null,
   activeOllamaUpdate: false,
   hermes: null,
+  hermesUpdate: null,
   hermesOutput: "",
   activeHermesJob: null,
   activeHermesUpdate: false,
+  activeHermesInstall: false,
   geminiModels: [],
   museModels: [],
   grokModels: [],
@@ -187,7 +189,7 @@ async function initData(){
         S.model = sr.settings.gemini.model || "gemini-3.5-flash-lite";
       } else {
         S.provider = sr.settings.ollama.activeTarget === "remote" ? "ollama-remote" : "ollama-local";
-        S.model = sr.settings.ollama.defaultModel || "qwen3.8:27b";
+        S.model = sr.settings.ollama.defaultModel || "qwen3.5:4b";
       }
       S.termCwd = (sr.settings.workspace && sr.settings.workspace.roots && sr.settings.workspace.roots[0]) || "";
     }
@@ -397,7 +399,7 @@ function renderStudioSelectors(){
     models = S.grokModels.length ? S.grokModels.map(m => m.id) : def;
   } else {
     const src = S.provider === "ollama-remote" ? S.ollamaRemote : S.ollamaLocal;
-    models = (src && src.models && src.models.length) ? src.models.map(m => m.name) : [(S.settings?.ollama?.defaultModel || "qwen3.8:27b")];
+    models = (src && src.models && src.models.length) ? src.models.map(m => m.name) : [(S.settings?.ollama?.defaultModel || "qwen3.5:4b")];
   }
   if (!models.includes(S.model)) models.unshift(S.model);
   modEl.innerHTML = models.map(m => `<option value="${esc(m)}"${m === S.model ? " selected" : ""}>${esc(m)}</option>`).join("");
@@ -548,20 +550,21 @@ function renderOllama(){
     ? st.running.map(m => `<div class="model-card"><div class="row-wrap" style="justify-content:space-between"><strong>${esc(m.name)}</strong><span class="pill ok">${fmtBytes(m.size)} in RAM</span></div><div class="row-wrap"><button class="btn sm danger" data-unload="${esc(m.name)}">Unload (Free RAM)</button></div></div>`).join("")
     : `<div class="muted">No models currently loaded in memory.</div>`;
 
+  const dp = (S.env && S.env.deviceProfile) || {};
+  const matchStr = dp.matchString || (S.settings && S.settings.deviceMatch) || "";
+  const matchLabel = (dp.matched && dp.matched.label) || matchStr;
+  const retireSet = new Set((dp.matched && dp.matched.retireModels) || []);
+  const updateProfileCmd = matchStr ? `bash "$HOME/Documents/Claude/Soda Desktop/Install Soda Desktop.command" --profile ${matchStr}` : "";
+
   const instHtml = (st.models || []).length
-    ? st.models.map(m => `<div class="model-card"><div class="row-wrap" style="justify-content:space-between"><strong>${esc(m.name)}</strong><span class="pill">${fmtBytes(m.size)}</span></div><div class="muted">${esc([m.family, m.params, m.quant].filter(Boolean).join(" · "))}</div><div class="row-wrap"><button class="btn sm primary" data-usemodel="${esc(m.name)}">Use in AI Studio</button><button class="btn sm cyan" data-pull="${esc(m.name)}" ${st.reachable && !S.activePullJob ? "" : "disabled"}>Update</button><button class="btn sm danger" data-delmodel="${esc(m.name)}">Delete</button></div></div>`).join("")
+    ? st.models.map(m => `<div class="model-card"><div class="row-wrap" style="justify-content:space-between"><strong>${esc(m.name)}</strong><span class="row-wrap">${retireSet.has(m.name) ? `<span class="pill warn">Older / retire</span>` : ""}<span class="pill">${fmtBytes(m.size)}</span></span></div><div class="muted">${esc([m.family, m.params, m.quant].filter(Boolean).join(" · "))}</div><div class="row-wrap"><button class="btn sm primary" data-usemodel="${esc(m.name)}">Use in AI Studio</button><button class="btn sm cyan" data-pull="${esc(m.name)}" ${st.reachable && !S.activePullJob ? "" : "disabled"}>Update</button><button class="btn sm danger" data-delmodel="${esc(m.name)}">Delete</button></div></div>`).join("")
     : `<div class="muted">${st.reachable ? "No models pulled yet on this Ollama target." : "Target is offline."}</div>`;
 
   const recHtml = recs.map(r => `<div class="model-card"><div class="row-wrap" style="justify-content:space-between"><strong>${esc(r.name)}</strong><span class="pill ${/best|great/i.test(r.fit) ? "ok" : "warn"}">${esc(r.fit)}</span></div><div class="muted">${esc(r.size)} · ${esc(r.role)}</div><div class="muted">${esc(r.note)}</div><div class="row-wrap"><button class="btn sm cyan" data-pull="${esc(r.name)}" ${st.reachable && !S.activePullJob ? "" : "disabled"}>Pull Model</button></div></div>`).join("");
   const ou = S.ollamaUpdate;
   const updPill = ou
-    ? (ou.updateAvailable ? `<span class="pill warn">Update v${esc(ou.latestVersion)} available</span>` : (ou.latestVersion ? `<span class="pill ok">Up to date (v${esc(ou.localVersion || ou.latestVersion)})</span>` : `<span class="pill">${esc(ou.error || "Check failed")}</span>`))
+    ? (ou.updateAvailable ? `<span class="pill warn">Update v${esc(ou.latestVersion)} available${ou.cachedUpdate ? " (cached)" : ""}</span>` : (ou.latestVersion ? `<span class="pill ok">Up to date (v${esc(ou.localVersion || ou.latestVersion)})</span>` : `<span class="pill">${esc(ou.error || "Check failed")}</span>`))
     : "";
-
-  const dp = (S.env && S.env.deviceProfile) || {};
-  const matchStr = dp.matchString || (S.settings && S.settings.deviceMatch) || "";
-  const matchLabel = (dp.matched && dp.matched.label) || matchStr;
-  const updateProfileCmd = matchStr ? `bash "$HOME/Documents/Claude/Soda Desktop/Install Soda Desktop.command" --profile ${matchStr}` : "";
 
   root.innerHTML = `
     <div style="grid-column:1/-1">${warnHtml}</div>
@@ -589,7 +592,7 @@ function renderOllama(){
       </div>
       <div class="grid2">
         <div class="field"><label>Active Target</label><select class="sel" id="ol-target"><option value="local"${activeTarget==="local"?" selected":""}>Local Mac Ollama</option><option value="remote"${activeTarget==="remote"?" selected":""}>Remote Ollama (LAN / Ubuntu)</option></select></div>
-        <div class="field"><label>Default Model</label><input class="inp" id="ol-defmodel" value="${esc(cfg.defaultModel || "qwen3.8:27b")}"></div>
+        <div class="field"><label>Default Model</label><input class="inp" id="ol-defmodel" value="${esc(cfg.defaultModel || "qwen3.5:4b")}"></div>
         <div class="field"><label>Local URL</label><input class="inp" id="ol-localurl" value="${esc(cfg.localUrl || "http://127.0.0.1:11434")}"></div>
         <div class="field"><label>Remote URL (e.g. http://192.168.1.50:11434)</label><input class="inp" id="ol-remoteurl" value="${esc(cfg.remoteUrl || "")}" placeholder="http://home-lab:11434"></div>
         <div class="field"><label>Context Window (num_ctx)</label><input class="inp" type="number" id="ol-ctx" value="${esc(cfg.numCtx || 16384)}"></div>
@@ -606,7 +609,7 @@ function renderOllama(){
         <button class="btn cyan" id="ol-update"${S.activeOllamaUpdate ? " disabled" : ""}>${S.activeOllamaUpdate ? "Updating…" : "Update Ollama"}</button>
       </div>
       ${st.openAiBaseUrl ? `<div class="cmd-copy" style="margin-top:10px"><span>OpenAI / Hermes endpoint: ${esc(st.openAiBaseUrl)}</span><button class="btn sm" data-copytxt="${esc(st.openAiBaseUrl)}">Copy</button></div>` : ""}
-      ${st.error && !st.reachable ? `<div class="muted" style="margin-top:6px;color:#fca5a5">${esc(st.error)}</div>` : ""}
+      ${st.error && !st.reachable ? `<div class="muted" style="margin-top:6px;color:var(--bad-txt,#fca5a5)">${esc(st.error)}</div>` : ""}
     </div>
 
     <div class="panel">
@@ -619,7 +622,7 @@ function renderOllama(){
     <div class="panel">
       <div class="panel-hdr"><h3>Recommended Local Models (${esc(hw.cpu || "Mac")} / ${esc(hw.memGB || "?")} GB RAM)</h3>${S.activePullJob ? `<span class="pill warn">Pulling model…</span>` : ""}</div>
       <div class="row-wrap" style="margin-bottom:10px">
-        <input class="inp" id="ol-pullname" placeholder="Custom model tag (e.g. qwen3.8:27b)" style="flex:1">
+        <input class="inp" id="ol-pullname" placeholder="Custom model tag (e.g. qwen3.5:4b, gemma4:e4b)" style="flex:1">
         <button class="btn cyan" id="ol-pullcustom" ${st.reachable && !S.activePullJob ? "" : "disabled"}>Pull</button>
       </div>
       <div class="grid2">${recHtml}</div>
@@ -686,19 +689,25 @@ function renderHermes(){
   if (!root) return;
   const h = S.hermes || {};
   const hc = (S.settings && S.settings.hermes) || {};
+  const hw = (S.env && S.env.hardware) || {};
   const mode = hc.endpointMode || h.endpointMode || "ollama-local";
   const upd = h.update || {};
-  const updBadge = upd.available
-    ? `<span class="pill warn">Update available (${esc(upd.behind)} commits behind)</span>`
-    : (h.installed ? `<span class="pill ok">Up to date</span>` : "");
+  const hu = S.hermesUpdate;
+  const updBadge = hu
+    ? (hu.updateAvailable ? `<span class="pill warn">Update v${esc(hu.latestVersion)} available${hu.localVersion ? ` (local v${esc(hu.localVersion)})` : ""}</span>` : (hu.latestVersion ? `<span class="pill ok">Up to date (v${esc(hu.localVersion || hu.latestVersion)})</span>` : `<span class="pill">${esc(hu.error || "Check failed")}</span>`))
+    : (upd.available
+      ? `<span class="pill warn">Update available (${esc(upd.behind)} commits behind)</span>`
+      : (h.installed ? `<span class="pill ok">${upd.version ? esc(upd.version) : "Up to date"}</span>` : ""));
+  const defMod = hc.model || h.liveConfig?.defaultModel || S.settings?.ollama?.defaultModel || "qwen3.5:4b";
 
   root.innerHTML = `
     <div style="grid-column:1/-1">
-      ${!h.installed ? `<div class="alert">Hermes CLI is not installed yet on this Mac. You can still configure your endpoint, write <code>~/.hermes/config.yaml</code>, or run the installer below inside Terminal.</div>` : ""}
+      ${hw.isIntel ? `<div class="alert info">Intel Mac (<code>x86_64</code>): Hermes Desktop GUI is Apple Silicon–only. Use Hermes CLI (<code>hermes update</code> / <code>Install / Repair CLI</code>) with Soda Desktop locally.</div>` : ""}
+      ${!h.installed ? `<div class="alert">Hermes CLI is not installed or needs repair on this Mac. Click <strong>Install / Repair CLI</strong> below, or configure your endpoint and write <code>~/.hermes/config.yaml</code>.</div>` : ""}
     </div>
 
     <div class="panel">
-      <div class="panel-hdr"><h3>Hermes Status</h3><span class="row-wrap"><button class="btn sm cyan" id="hm-update"${h.installed && !S.activeHermesUpdate ? "" : " disabled"}>${S.activeHermesUpdate ? "Updating…" : "Update Hermes"}</button><button class="btn sm" id="hm-refresh">Refresh</button></span></div>
+      <div class="panel-hdr"><h3>Hermes Status</h3><span class="row-wrap"><button class="btn sm" id="hm-checkupd">Check Update</button><button class="btn sm cyan" id="hm-update"${h.installed && !S.activeHermesUpdate && !S.activeHermesInstall ? "" : " disabled"}>${S.activeHermesUpdate ? "Updating…" : "Update Hermes"}</button><button class="btn sm" id="hm-install"${!S.activeHermesInstall && !S.activeHermesUpdate ? "" : " disabled"}>${S.activeHermesInstall ? "Installing…" : "Install / Repair CLI"}</button><button class="btn sm" id="hm-refresh">Refresh</button></span></div>
       <div class="row-wrap" style="margin-bottom:10px">
         <span class="pill ${h.installed ? "ok" : "warn"}">CLI: ${h.installed ? esc(h.version || "installed") : "not installed"}</span>
         ${updBadge}
@@ -707,13 +716,13 @@ function renderHermes(){
         <span class="pill ${h.gatewayReachable ? "ok" : ""}">Gateway :8642: ${h.gatewayReachable ? "running" : "stopped"}</span>
       </div>
       ${h.endpointUrl ? `<div class="cmd-copy"><span>Active endpoint: ${esc(h.endpointUrl)}</span><button class="btn sm" data-copytxt="${esc(h.endpointUrl)}">Copy</button></div>` : ""}
-      ${h.endpointError && !h.endpointOk ? `<div class="muted" style="margin-top:6px;color:#fca5a5">${esc(h.endpointError)}</div>` : ""}
+      ${h.endpointError && !h.endpointOk ? `<div class="muted" style="margin-top:6px;color:var(--bad-txt,#fca5a5)">${esc(h.endpointError)}</div>` : ""}
       <div style="margin-top:14px">
         <div class="muted" style="margin-bottom:4px"><strong>Update &amp; Setup Commands</strong>:</div>
         <div class="cmd-copy"><span>hermes update</span><span class="row-wrap"><button class="btn sm" data-copytxt="hermes update">Copy</button><button class="btn sm cyan" data-runterm="hermes update">Terminal</button></span></div>
+        <div class="cmd-copy"><span>curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --channel stable</span><button class="btn sm" data-copytxt="curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --channel stable">Copy</button></div>
         <div class="cmd-copy"><span>ollama launch hermes</span><button class="btn sm" data-copytxt="ollama launch hermes">Copy</button></div>
         <div class="cmd-copy"><span>hermes setup</span><button class="btn sm" data-copytxt="hermes setup">Copy</button></div>
-        <div class="cmd-copy"><span>hermes gateway setup</span><button class="btn sm" data-copytxt="hermes gateway setup">Copy</button></div>
       </div>
     </div>
 
@@ -730,9 +739,9 @@ function renderHermes(){
             <option value="custom"${mode==="custom"?" selected":""}>Custom OpenAI-compat URL</option>
           </select>
         </div>
-        <div class="field"><label>Model</label><input class="inp" id="hm-model" value="${esc(hc.model || h.liveConfig?.defaultModel || "qwen3.8:27b")}" placeholder="qwen3.8:27b"></div>
+        <div class="field"><label>Model</label><input class="inp" id="hm-model" value="${esc(defMod)}" placeholder="qwen3.5:4b"></div>
         <div class="field"><label>Custom Base URL (only for Custom mode)</label><input class="inp" id="hm-customurl" value="${esc(hc.customBaseUrl || "")}" placeholder="http://192.168.1.50:11434/v1"></div>
-        <div class="field"><label>Context Length</label><input class="inp" type="number" id="hm-ctx" value="${esc(hc.contextLength || 32768)}"></div>
+        <div class="field"><label>Context Length</label><input class="inp" type="number" id="hm-ctx" value="${esc(hc.contextLength || 16384)}"></div>
         <div class="field"><label>Gateway URL</label><input class="inp" id="hm-gwurl" value="${esc(hc.gatewayUrl || "http://127.0.0.1:8642")}"></div>
         <div class="field"><label>Gateway API Key (${hc.hasGatewayKey ? `saved ${esc(hc.gatewayKeyHint)}` : "optional"})</label><input class="inp" type="password" id="hm-gwkey" placeholder="Leave blank to keep existing"></div>
       </div>
@@ -755,7 +764,7 @@ function renderHermes(){
         <input class="inp" id="hm-prompt" style="flex:1" placeholder="Ask local Hermes CLI to run a task (requires hermes CLI installed)…">
         <button class="btn primary" id="hm-run"${h.installed && !S.activeHermesJob ? "" : " disabled"}>${S.activeHermesJob ? "Running…" : "Run"}</button>
       </div>
-      <pre class="term-out" style="max-height:260px">${esc(S.hermesOutput || "Ready. Run a Hermes CLI prompt or click Update Hermes above.")}</pre>
+      <pre class="term-out" style="max-height:260px">${esc(S.hermesOutput || "Ready. Run a Hermes CLI prompt, check updates, or click Update Hermes above.")}</pre>
     </div>
   `;
 }
@@ -763,9 +772,9 @@ function renderHermes(){
 async function saveHermesConfig(writeFiles){
   const body = {
     endpointMode: q("#hm-mode").value,
-    model: q("#hm-model").value.trim() || "qwen3.8:27b",
+    model: q("#hm-model").value.trim() || S.settings?.ollama?.defaultModel || "qwen3.5:4b",
     customBaseUrl: q("#hm-customurl").value.trim(),
-    contextLength: parseInt(q("#hm-ctx").value, 10) || 32768,
+    contextLength: parseInt(q("#hm-ctx").value, 10) || 16384,
     gatewayUrl: q("#hm-gwurl").value.trim() || "http://127.0.0.1:8642",
     gatewayEnabled: q("#hm-gwen").checked,
     updateCheck: q("#hm-updchk").checked,
@@ -781,6 +790,37 @@ async function saveHermesConfig(writeFiles){
     toast(r.message || "Hermes updated");
     await checkHermesBadge();
   } else toast(r.error || "Failed", "bad");
+}
+
+async function checkHermesUpdate(){
+  try {
+    const r = await api("/api/hermes/update-check");
+    if (r.ok) {
+      S.hermesUpdate = r;
+      renderHermes();
+      toast(r.updateAvailable ? `Hermes v${r.latestVersion} available (local ${r.localVersion ? "v"+r.localVersion : "not installed"})` : `Hermes v${r.localVersion || "?"} is up to date`);
+    }
+  } catch (e) { toast("Hermes update check failed: " + e.message, "bad"); }
+}
+
+async function runHermesInstall(){
+  if (S.activeHermesInstall) return;
+  S.activeHermesInstall = true;
+  S.hermesOutput += "\n$ install.sh --channel stable --non-interactive --no-gateway-service\n";
+  renderHermes();
+  try {
+    const res = await api("/api/hermes/install", { method: "POST" });
+    if (!res.ok) throw new Error(res.error || "Failed to start Hermes installer");
+    const done = await pollJob(res.job.id);
+    S.hermesOutput += (done.output || done.error || "(done)") + "\n";
+    toast(done.status === "done" ? "Hermes CLI installed/repaired" : (done.error || "Hermes install failed"), done.status === "done" ? "" : "bad");
+  } catch (e) {
+    S.hermesOutput += `[error: ${e.message}]\n`;
+    toast(e.message, "bad");
+  } finally {
+    S.activeHermesInstall = false;
+    await checkHermesBadge();
+  }
 }
 
 async function runHermesUpdate(){
@@ -1179,7 +1219,7 @@ function bindEvents(){
     if (S.provider === "gemini") S.model = S.settings?.gemini?.model || "gemini-3.5-flash-lite";
     else if (S.provider === "muse") S.model = S.settings?.muse?.model || "muse-spark-1.3";
     else if (S.provider === "grok") S.model = S.settings?.grok?.model || "grok-4.7";
-    else S.model = (S.provider === "ollama-remote" ? S.ollamaRemote : S.ollamaLocal)?.models?.[0]?.name || S.settings?.ollama?.defaultModel || "qwen3.8:27b";
+    else S.model = (S.provider === "ollama-remote" ? S.ollamaRemote : S.ollamaLocal)?.models?.[0]?.name || S.settings?.ollama?.defaultModel || "qwen3.5:4b";
     renderStudioSelectors();
   });
   q("#st-model")?.addEventListener("change", e => { S.model = e.target.value; });
@@ -1287,7 +1327,9 @@ function bindEvents(){
   // Hermes view delegation
   q("#hermes-content")?.addEventListener("click", async e => {
     if (e.target.id === "hm-refresh") return refreshHermesView();
+    if (e.target.id === "hm-checkupd") return checkHermesUpdate();
     if (e.target.id === "hm-update") return runHermesUpdate();
+    if (e.target.id === "hm-install") return runHermesInstall();
     if (e.target.id === "hm-save") return saveHermesConfig(false);
     if (e.target.id === "hm-write") return saveHermesConfig(true);
     if (e.target.id === "hm-run") return runHermesPrompt();
@@ -1306,7 +1348,7 @@ function bindEvents(){
     if (e.target.id === "hm-open-studio") {
       const m = S.settings?.hermes?.endpointMode;
       S.provider = m === "ollama-remote" ? "ollama-remote" : m === "gemini" ? "gemini" : m === "muse" ? "muse" : m === "grok" ? "grok" : "ollama-local";
-      S.model = S.settings?.hermes?.model || S.hermes?.liveConfig?.defaultModel || "qwen3.8:27b";
+      S.model = S.settings?.hermes?.model || S.hermes?.liveConfig?.defaultModel || S.settings?.ollama?.defaultModel || "qwen3.5:4b";
       S.devTools = true;
       setTab("studio");
       return;

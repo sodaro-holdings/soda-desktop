@@ -10,7 +10,7 @@
   "ollama": {
     "localUrl": "http://127.0.0.1:11434",
     "activeTarget": "local",
-    "defaultModel": "qwen3.8:9b",
+    "defaultModel": "qwen3.5:9b",
     "numCtx": 8192,
     "numThread": 8,
     "keepAlive": "5m",
@@ -18,7 +18,7 @@
   },
   "hermes": {
     "endpointMode": "ollama-local",
-    "model": "qwen3.8:9b",
+    "model": "qwen3.5:9b",
     "contextLength": 16384,
     "gatewayUrl": "http://127.0.0.1:8642",
     "gatewayEnabled": false,
@@ -26,7 +26,8 @@
     "preUpdateBackup": false
   },
   "preferredModels": [
-    "qwen3.8:9b"
+    "qwen3.5:9b",
+    "gemma4:e4b"
   ],
   "retireModels": [
     "qwen2.5-coder:1.5b"
