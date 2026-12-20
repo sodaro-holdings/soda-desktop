@@ -42,6 +42,14 @@ const S = {
   noteQuery: "",
   activeNote: null,
   noteMode: "preview", // preview | edit
+  skills: [],
+  skillsTotal: 0,
+  skillsMatched: 0,
+  skillsByTool: {},
+  skillTool: "all",
+  skillQuery: "",
+  activeSkill: null,
+  activeSkillJob: false,
   filePath: "",
   fileData: null,
   activeFile: null,
@@ -176,6 +184,7 @@ function setTab(tab){
   if (tab === "studio") renderStudio();
   if (tab === "ollama") refreshOllamaView();
   if (tab === "hermes") refreshHermesView();
+  if (tab === "skills") { if (!S.skills.length) loadSkills(false); else renderSkills(); }
   if (tab === "notes") { if (!S.notes.length) loadNotes(false); else renderNotes(); }
   if (tab === "files") { if (!S.fileData) loadFiles(S.filePath || ""); else renderFiles(); }
   if (tab === "terminal") renderTerminal();
@@ -205,6 +214,7 @@ async function initData(){
 
   checkOllamaBadges();
   checkHermesBadge();
+  loadSkillsBadge();
   if (S.settings && S.settings.gemini && S.settings.gemini.hasKey) {
     loadGeminiModels(true);
   }
@@ -927,6 +937,126 @@ async function runHermesPrompt(){
   finally { S.activeHermesJob = null; renderHermes(); }
 }
 
+/* ---------- AI SKILLS ---------- */
+async function loadSkillsBadge(){
+  try {
+    const r = await api("/api/skills/list?limit=20");
+    if (r.ok) {
+      S.skillsTotal = r.total || 0;
+      S.skillsByTool = r.byTool || {};
+      const sb = q("#badge-skills");
+      if (sb) { sb.textContent = String(S.skillsTotal); sb.className = "badge " + (S.skillsTotal ? "ok" : ""); }
+    }
+  } catch (e) {}
+}
+
+let skillSearchTimer = null;
+async function loadSkills(force){
+  const params = new URLSearchParams();
+  if (force) params.set("refresh", "1");
+  if (S.skillQuery) params.set("q", S.skillQuery);
+  if (S.skillTool && S.skillTool !== "all") params.set("tool", S.skillTool);
+  params.set("limit", "150");
+  try {
+    const r = await api("/api/skills/list?" + params.toString());
+    if (r.ok) {
+      S.skills = r.skills || [];
+      S.skillsTotal = r.total || 0;
+      S.skillsMatched = r.matched || 0;
+      S.skillsByTool = r.byTool || {};
+      const sb = q("#badge-skills");
+      if (sb) { sb.textContent = String(S.skillsTotal); sb.className = "badge " + (S.skillsTotal ? "ok" : ""); }
+      renderSkills();
+    }
+  } catch (e) { toast("Failed to load skills: " + e.message, "bad"); }
+}
+
+function renderSkills(){
+  const cnt = q("#skills-count");
+  if (cnt) cnt.textContent = S.skillsMatched !== S.skillsTotal ? `(${S.skillsMatched} / ${S.skillsTotal})` : `(${S.skillsTotal})`;
+  const toolsEl = q("#skills-tools");
+  if (toolsEl) {
+    const labels = { all: "All", universal: "Universal", claude: "Claude", hermes: "Hermes", codex: "Codex", antigravity: "Antigravity" };
+    const entries = [["all", S.skillsTotal], ...Object.entries(S.skillsByTool).filter(([, n]) => n > 0)];
+    toolsEl.innerHTML = entries.map(([t, n]) => `<button class="filter${S.skillTool===t?" on":""}" data-sktool="${esc(t)}" style="padding:3px 9px;font-size:11.5px">${esc(labels[t] || t)}<span>${n}</span></button>`).join("");
+  }
+  const listEl = q("#skills-list");
+  if (listEl) {
+    let rows = S.skills.map(sk => `<button class="list-item${S.activeSkill && S.activeSkill.path === sk.path ? " on" : ""}" data-skpath="${esc(sk.path)}">
+      <span class="t">${esc(sk.name)}</span>
+      <span class="s">${esc((sk.tools || []).join(" · "))}${sk.description ? " — " + esc(sk.description.slice(0, 72)) : ""}</span>
+    </button>`).join("");
+    if (S.skillsMatched > S.skills.length) {
+      rows += `<div class="muted" style="padding:8px 10px;font-size:11.5px">Showing first ${S.skills.length} of ${S.skillsMatched} matching skills — type to narrow results.</div>`;
+    }
+    listEl.innerHTML = rows || `<div class="muted" style="padding:12px">No skills found. Add a pack above (e.g. <code>mukul975/Anthropic-Cybersecurity-Skills</code>).</div>`;
+  }
+  const titleEl = q("#skill-title");
+  const prevEl = q("#skill-preview");
+  const btnAtt = q("#skill-attach");
+  const btnCp = q("#skill-copypath");
+  const btnInst = q("#skills-install");
+  const btnUpd = q("#skills-update");
+  if (btnInst) btnInst.disabled = S.activeSkillJob;
+  if (btnUpd) btnUpd.disabled = S.activeSkillJob;
+  if (!S.activeSkill) {
+    if (titleEl) titleEl.textContent = "Select a skill";
+    if (prevEl) prevEl.innerHTML = `<div class="muted">Indexes installed <code>SKILL.md</code> files across <code>~/.agents/skills</code>, <code>~/.claude/skills</code>, <code>~/.hermes/skills</code>, <code>~/.codex/skills</code>, and <code>~/.gemini/antigravity/skills</code>. Click any skill to inspect it or attach it to <strong>AI Studio</strong>.</div>`;
+    if (btnAtt) btnAtt.disabled = true;
+    if (btnCp) btnCp.disabled = true;
+    return;
+  }
+  if (titleEl) titleEl.textContent = S.activeSkill.name || S.activeSkill.path;
+  if (btnAtt) btnAtt.disabled = false;
+  if (btnCp) btnCp.disabled = false;
+  if (prevEl) prevEl.innerHTML = renderMarkdown(S.activeSkill.content || "");
+}
+
+async function openSkill(path){
+  const r = await api("/api/skills/read?path=" + encodeURIComponent(path));
+  if (!r.ok) { toast(r.error || "Could not read skill", "warn"); return; }
+  const meta = S.skills.find(x => x.path === path);
+  S.activeSkill = { path: r.path, name: meta?.name || r.path.split("/").slice(-2, -1)[0], content: r.content };
+  renderSkills();
+}
+
+async function installSkillPack(){
+  const inp = q("#skills-pkg");
+  const pkg = (inp?.value || "").trim();
+  if (!pkg || S.activeSkillJob) return;
+  S.activeSkillJob = true;
+  renderSkills();
+  toast(`Installing skill pack ${pkg}…`);
+  try {
+    const res = await api("/api/skills/install", { method: "POST", body: { package: pkg } });
+    if (!res.ok) throw new Error(res.error || "Install failed");
+    const done = await pollJob(res.job.id);
+    if (done.status === "done") {
+      if (inp) inp.value = "";
+      toast(`Installed ${pkg}`);
+      await loadSkills(true);
+    } else {
+      toast(done.error || "Skill install failed", "bad");
+    }
+  } catch (e) { toast(e.message, "bad"); }
+  finally { S.activeSkillJob = false; renderSkills(); }
+}
+
+async function updateAllSkills(){
+  if (S.activeSkillJob) return;
+  S.activeSkillJob = true;
+  renderSkills();
+  toast("Updating installed skill packs…");
+  try {
+    const res = await api("/api/skills/update", { method: "POST" });
+    if (!res.ok) throw new Error(res.error || "Update failed");
+    const done = await pollJob(res.job.id);
+    toast(done.status === "done" ? "Skills updated" : (done.error || "Skills update failed"), done.status === "done" ? "" : "warn");
+    await loadSkills(true);
+  } catch (e) { toast(e.message, "bad"); }
+  finally { S.activeSkillJob = false; renderSkills(); }
+}
+
 /* ---------- CLAUDE NOTES ---------- */
 async function loadNotes(force){
   const params = new URLSearchParams();
@@ -1306,6 +1436,7 @@ function bindEvents(){
   q("#st-devtools")?.addEventListener("change", e => { S.devTools = e.target.checked; });
   q("#st-send")?.addEventListener("click", () => sendChat());
   q("#st-clear")?.addEventListener("click", () => { S.chat = []; renderChat(); });
+  q("#st-attach-skill")?.addEventListener("click", () => setTab("skills"));
   q("#st-attach-note")?.addEventListener("click", () => setTab("notes"));
   q("#st-attach-file")?.addEventListener("click", () => setTab("files"));
   q("#st-prompt")?.addEventListener("keydown", e => {
@@ -1439,6 +1570,31 @@ function bindEvents(){
     if (rt) { setTab("terminal"); q("#term-cmd").value = rt.dataset.runterm; runShell(rt.dataset.runterm); }
   });
 
+  // Skills
+  q("#skills-search")?.addEventListener("input", e => {
+    S.skillQuery = e.target.value;
+    clearTimeout(skillSearchTimer);
+    skillSearchTimer = setTimeout(() => loadSkills(false), 120);
+  });
+  q("#skills-refresh")?.addEventListener("click", () => loadSkills(true));
+  q("#skills-install")?.addEventListener("click", installSkillPack);
+  q("#skills-pkg")?.addEventListener("keydown", e => { if (e.key === "Enter") installSkillPack(); });
+  q("#skills-update")?.addEventListener("click", updateAllSkills);
+  q("#skills-tools")?.addEventListener("click", e => {
+    const b = e.target.closest("[data-sktool]"); if (b) { S.skillTool = b.dataset.sktool; loadSkills(false); }
+  });
+  q("#skills-list")?.addEventListener("click", e => {
+    const b = e.target.closest("[data-skpath]"); if (b) openSkill(b.dataset.skpath);
+  });
+  q("#skill-copypath")?.addEventListener("click", () => {
+    if (S.activeSkill) navigator.clipboard?.writeText(S.activeSkill.path).then(() => toast("Copied skill path"));
+  });
+  q("#skill-attach")?.addEventListener("click", () => {
+    if (!S.activeSkill) return;
+    attachContext(`Skill: ${S.activeSkill.name}`, S.activeSkill.content, S.activeSkill.path);
+    setTab("studio");
+  });
+
   // Notes
   q("#notes-search")?.addEventListener("input", e => { S.noteQuery = e.target.value; loadNotes(false); });
   q("#notes-refresh")?.addEventListener("click", () => loadNotes(true));
@@ -1531,8 +1687,8 @@ function bindEvents(){
       else if (S.tab === "files" && S.activeFile) { e.preventDefault(); saveActiveFile(); }
       return;
     }
-    if ((e.metaKey || e.ctrlKey) && /^[1-7]$/.test(e.key)) {
-      const map = ["apps", "studio", "ollama", "hermes", "notes", "files", "terminal"];
+    if ((e.metaKey || e.ctrlKey) && /^[1-8]$/.test(e.key)) {
+      const map = ["apps", "studio", "ollama", "hermes", "skills", "notes", "files", "terminal"];
       e.preventDefault(); setTab(map[Number(e.key) - 1]);
     }
   });

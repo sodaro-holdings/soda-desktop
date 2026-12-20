@@ -44,6 +44,9 @@ my $J_PRETTY = JSON::PP->new->utf8->canonical->pretty;
 
 my $NOTES_CACHE = [];
 my $NOTES_SCANNED_AT = 0;
+my $SKILLS_CACHE = [];
+my $SKILLS_BY_TOOL = {};
+my $SKILLS_SCANNED_AT = 0;
 
 make_path($APP_DIR, $JOBS_DIR, $LOGS_DIR);
 
@@ -1384,6 +1387,97 @@ sub scan_notes {
     return \@notes;
 }
 
+# ------------------------------------------------------------------ AI Skills
+sub skill_roots {
+    return (
+        { id => 'universal',   label => 'Universal (~/.agents)',     dir => "$HOME/.agents/skills" },
+        { id => 'claude',      label => 'Claude (~/.claude)',        dir => "$HOME/.claude/skills" },
+        { id => 'hermes',      label => 'Hermes (~/.hermes)',        dir => "$HOME/.hermes/skills" },
+        { id => 'codex',       label => 'Codex (~/.codex)',          dir => "$HOME/.codex/skills" },
+        { id => 'antigravity', label => 'Antigravity (~/.gemini)',   dir => "$HOME/.gemini/antigravity/skills" },
+    );
+}
+
+sub is_under_skill_root {
+    my ($path) = @_;
+    for my $r (skill_roots()) {
+        return 1 if -d $r->{dir} && is_under_root($path, $r->{dir});
+    }
+    return 0;
+}
+
+sub parse_skill_meta {
+    my ($file, $fallback_name) = @_;
+    my $raw = dec_utf8(read_file_raw($file, 1600) // '');
+    my ($name, $desc) = ($fallback_name, '');
+    if ($raw =~ /\A---\s*\r?\n([\s\S]*?)\r?\n---/) {
+        my $fm = $1;
+        $name = $1 if $fm =~ /^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m;
+        $desc = $1 if $fm =~ /^description:\s*["']?([^"'\r\n]+?)["']?\s*$/m;
+    }
+    if (!length($desc) && $raw =~ /^#\s+(.+)$/m) {
+        $desc = $1;
+    }
+    $desc =~ s/^\s+|\s+$//g;
+    $desc = substr($desc, 0, 180) if length($desc) > 180;
+    return ($name, $desc);
+}
+
+sub scan_skills {
+    my ($force) = @_;
+    return ($SKILLS_CACHE, $SKILLS_BY_TOOL)
+        if !$force && @$SKILLS_CACHE && (time() - $SKILLS_SCANNED_AT) < 120;
+
+    my %by_real;
+    my %by_tool;
+    my $walk;
+    $walk = sub {
+        my ($tool_id, $dir, $depth) = @_;
+        return if $depth > 2 || !-d $dir;
+        opendir(my $dh, $dir) or return;
+        my @entries = readdir($dh);
+        closedir $dh;
+        for my $name (@entries) {
+            next if $name =~ /^\./;
+            my $full = "$dir/$name";
+            next unless -d $full;
+            my $sf = "$full/SKILL.md";
+            if (-f $sf) {
+                my $real = abs_path($sf) // $sf;
+                $by_tool{$tool_id}++;
+                if (exists $by_real{$real}) {
+                    my $tlist = $by_real{$real}{tools};
+                    push @$tlist, $tool_id unless grep { $_ eq $tool_id } @$tlist;
+                } else {
+                    my ($sname, $sdesc) = parse_skill_meta($sf, $name);
+                    my $mtime = (stat($real))[9] // 0;
+                    $by_real{$real} = {
+                        id          => $name,
+                        name        => $sname,
+                        description => $sdesc,
+                        path        => $real,
+                        tools       => [$tool_id],
+                        mtime       => 0 + $mtime,
+                    };
+                }
+            } elsif (!-l $full && $depth < 2) {
+                $walk->($tool_id, $full, $depth + 1);
+            }
+        }
+    };
+
+    for my $r (skill_roots()) {
+        $by_tool{$r->{id}} = 0;
+        $walk->($r->{id}, $r->{dir}, 0) if -d $r->{dir};
+    }
+
+    my @skills = sort { lc($a->{name}) cmp lc($b->{name}) } values %by_real;
+    $SKILLS_CACHE = \@skills;
+    $SKILLS_BY_TOOL = \%by_tool;
+    $SKILLS_SCANNED_AT = time();
+    return ($SKILLS_CACHE, $SKILLS_BY_TOOL);
+}
+
 # ------------------------------------------------------------------ Files & Git
 sub git_info {
     my ($dir) = @_;
@@ -1471,7 +1565,7 @@ sub handle {
         if $m eq 'GET' && $p eq '/ai-os.js';
 
     # Check if this request belongs to SodaAI
-    return 0 unless $p =~ m{^/api/(?:ai|ollama|gemini|muse|grok|openai|deepseek|copilot|hermes|device|notes|files|shell|settings|jobs)(?:/|$)};
+    return 0 unless $p =~ m{^/api/(?:ai|ollama|gemini|muse|grok|openai|deepseek|copilot|hermes|device|skills|notes|files|shell|settings|jobs)(?:/|$)};
 
     # Require per-boot X-SD-Token on ALL AI OS API endpoints (read & write)
     unless (($r->{headers}{'x-sd-token'} // '') eq $token) {
@@ -2559,6 +2653,121 @@ SH
                 timedOut => $timed_out ? json_true() : json_false(),
                 output   => dec_utf8($out),
                 cwd      => $cwd,
+            };
+        });
+        $send_json->($fh, 200, { ok => json_true(), job => $job });
+        return 1;
+    }
+
+    # --- AI Skills ---
+    if ($m eq 'GET' && $p eq '/api/skills/list') {
+        my ($all, $by_tool) = scan_skills($r->{query}{refresh} ? 1 : 0);
+        my $q = lc($r->{query}{q} // '');
+        my $tool = $r->{query}{tool} // '';
+        my $limit = (defined $r->{query}{limit} && $r->{query}{limit} =~ /^\d+$/) ? int($r->{query}{limit}) : 150;
+        $limit = 500 if $limit > 500;
+        $limit = 20  if $limit < 20;
+        my @matched = grep {
+            (!$tool || $tool eq 'all' || grep { $_ eq $tool } @{ $_->{tools} || [] }) &&
+            (!$q || index(lc($_->{name}), $q) >= 0 || index(lc($_->{id}), $q) >= 0 || index(lc($_->{description} // ''), $q) >= 0)
+        } @$all;
+        my $matched_count = scalar(@matched);
+        my @slice = $matched_count > $limit ? @matched[0 .. $limit - 1] : @matched;
+        $send_json->($fh, 200, {
+            ok      => json_true(),
+            total   => scalar(@$all),
+            matched => $matched_count,
+            byTool  => $by_tool,
+            skills  => \@slice,
+            npxPath => which_bin('npx'),
+        });
+        return 1;
+    }
+    if ($m eq 'GET' && $p eq '/api/skills/read') {
+        my $path = expand_path($r->{query}{path} // '');
+        unless (length($path) && is_under_skill_root($path) && $path =~ m{/SKILL\.md$}) {
+            $send_json->($fh, 403, { ok => json_false(), error => 'Skill path must be a SKILL.md inside an AI skills directory' });
+            return 1;
+        }
+        my $raw = read_file_raw($path, 524_288);
+        unless (defined $raw) {
+            $send_json->($fh, 404, { ok => json_false(), error => 'Skill file not found' });
+            return 1;
+        }
+        $send_json->($fh, 200, {
+            ok      => json_true(),
+            path    => $path,
+            content => dec_utf8($raw),
+        });
+        return 1;
+    }
+    if ($m eq 'POST' && $p eq '/api/skills/install') {
+        my $pkg = $body->{package} // '';
+        $pkg =~ s/^\s+|\s+$//g;
+        unless ($pkg =~ m{^[A-Za-z0-9._:/@-]+$}) {
+            $send_json->($fh, 400, { ok => json_false(), error => 'Invalid skill package (e.g. mukul975/Anthropic-Cybersecurity-Skills)' });
+            return 1;
+        }
+        my $npx = which_bin('npx');
+        unless (length $npx) {
+            $send_json->($fh, 400, { ok => json_false(), error => 'npx not found in PATH. Install Node.js first.' });
+            return 1;
+        }
+        my $job = spawn_job('skills_install', { package => $pkg }, sub {
+            my ($ofh, $ofile) = tempfile('sdskXXXXXX', DIR => $CACHE_DIR, UNLINK => 0);
+            close $ofh;
+            my $spid = fork();
+            if (!defined $spid) { unlink $ofile; return { status => 'error', error => 'fork failed' }; }
+            if ($spid == 0) {
+                eval { setpgid(0, 0) };
+                open(STDIN, '<', '/dev/null');
+                open(STDOUT, '>', $ofile);
+                open(STDERR, '>&', \*STDOUT);
+                exec { $npx } $npx, '-y', 'skills', 'add', $pkg, '-g', '--all', '--symlink' or _exit(127);
+            }
+            waitpid($spid, 0);
+            my $exit = $? >> 8;
+            my $out = read_file_raw($ofile, 262_144) // '';
+            unlink $ofile;
+            $SKILLS_SCANNED_AT = 0;
+            return {
+                status   => ($exit == 0 ? 'done' : 'error'),
+                exitCode => 0 + $exit,
+                output   => dec_utf8($out),
+                error    => ($exit == 0 ? '' : "npx skills add exited with code $exit"),
+            };
+        });
+        $send_json->($fh, 200, { ok => json_true(), job => $job });
+        return 1;
+    }
+    if ($m eq 'POST' && $p eq '/api/skills/update') {
+        my $npx = which_bin('npx');
+        unless (length $npx) {
+            $send_json->($fh, 400, { ok => json_false(), error => 'npx not found in PATH. Install Node.js first.' });
+            return 1;
+        }
+        my $job = spawn_job('skills_update', {}, sub {
+            my ($ofh, $ofile) = tempfile('sdskupXXXXXX', DIR => $CACHE_DIR, UNLINK => 0);
+            close $ofh;
+            my $spid = fork();
+            if (!defined $spid) { unlink $ofile; return { status => 'error', error => 'fork failed' }; }
+            if ($spid == 0) {
+                eval { setpgid(0, 0) };
+                open(STDIN, '<', '/dev/null');
+                open(STDOUT, '>', $ofile);
+                open(STDERR, '>&', \*STDOUT);
+                exec { $npx } $npx, '-y', 'skills', 'update', '-g', '-y' or _exit(127);
+            }
+            waitpid($spid, 0);
+            my $exit = $? >> 8;
+            my $out = read_file_raw($ofile, 262_144) // '';
+            unlink $ofile;
+            $SKILLS_SCANNED_AT = 0;
+            return {
+                status   => ($exit == 0 ? 'done' : 'error'),
+                exitCode => 0 + $exit,
+                output   => dec_utf8($out),
+                error    => ($exit == 0 ? '' : "npx skills update exited with code $exit"),
             };
         });
         $send_json->($fh, 200, { ok => json_true(), job => $job });

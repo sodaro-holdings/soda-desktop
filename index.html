@@ -183,6 +183,7 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
     <button class="navtab" data-tab="studio">AI Studio <span class="badge warn" id="badge-ai">Setup</span></button>
     <button class="navtab" data-tab="ollama">Ollama &amp; Models <span class="badge warn" id="badge-ollama">OFF</span></button>
     <button class="navtab" data-tab="hermes">Hermes <span class="badge warn" id="badge-hermes">OFF</span></button>
+    <button class="navtab" data-tab="skills">Skills <span class="badge" id="badge-skills">…</span></button>
     <button class="navtab" data-tab="notes">Claude Notes</button>
     <button class="navtab" data-tab="files">Files</button>
     <button class="navtab" data-tab="terminal">Terminal</button>
@@ -249,6 +250,7 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
           <div class="panel-hdr" style="margin-bottom:2px"><h3>Attached Context</h3></div>
           <div class="ctx-pills" id="st-ctx"><span class="muted">No files or notes attached yet.</span></div>
           <div class="row-wrap" style="margin-top:auto">
+            <button class="btn sm" id="st-attach-skill">+ Skill</button>
             <button class="btn sm" id="st-attach-note">+ Claude Note</button>
             <button class="btn sm" id="st-attach-file">+ Local File</button>
           </div>
@@ -278,6 +280,35 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
   <!-- Hermes Agent -->
   <section id="view-hermes" class="view-pane">
     <div class="ollama-layout" id="hermes-content"><div class="panel">Loading Hermes Agent status…</div></div>
+  </section>
+
+  <!-- AI Skills -->
+  <section id="view-skills" class="view-pane">
+    <div class="split-layout">
+      <div class="panel list-col">
+        <div class="panel-hdr" style="margin-bottom:2px">
+          <h3>AI Skills <span class="muted" id="skills-count" style="font-weight:400;font-size:12px"></span></h3>
+          <span class="row-wrap"><button class="btn sm" id="skills-refresh">↻</button><button class="btn sm cyan" id="skills-update">Update All</button></span>
+        </div>
+        <div class="row-wrap">
+          <input class="inp" id="skills-pkg" placeholder="Install pack (e.g. owner/repo)" style="flex:1;min-width:0">
+          <button class="btn sm primary" id="skills-install">+ Add</button>
+        </div>
+        <input class="inp" id="skills-search" placeholder="Filter skills by name or description…">
+        <div class="row-wrap" id="skills-tools"></div>
+        <div class="item-list" id="skills-list"></div>
+      </div>
+      <div class="panel editor-col">
+        <div class="panel-hdr" style="margin-bottom:2px">
+          <h3 id="skill-title" style="max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Select a skill</h3>
+          <span class="row-wrap">
+            <button class="btn sm" id="skill-copypath" disabled>Copy Path</button>
+            <button class="btn sm cyan" id="skill-attach" disabled>Send to AI Studio</button>
+          </span>
+        </div>
+        <div class="md-preview" id="skill-preview"></div>
+      </div>
+    </div>
   </section>
 
   <!-- Claude Notes -->

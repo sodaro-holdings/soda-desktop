@@ -1,7 +1,6 @@
 # Soda-Desktop - AI Dev Dashboard
 
 A full-screen launcher and local AI development OS for this Mac. It keeps the original Soda Desktop live app launcher and adds integrated **AI Studio (Google AI Gemini, Meta Muse, xAI Grok, ChatGPT, DeepSeek, Copilot + local/remote Ollama)**, **Ollama & Models management**, a **Claude Notes vault**, a **Local Files & Git editor**, and an async **zsh Terminal** — running on stock macOS Perl + curl with zero extra dependencies.
-
 > **Windows version:** see [`windows/`](windows/), a Windows PowerShell port with no installs. It has the live app launcher, local AI with Ollama and Hermes Agent, AI Studio, Claude Notes, Files and Terminal, limited to folders you allow. Start with [`windows/README.md`](windows/README.md).
 
 ## Install / Update
@@ -38,16 +37,17 @@ Soda Desktop stores reusable hardware-class presets in `device-configs/<matchStr
 - **Remembered:** the choice is kept in the dashboard window and applied before the page paints, so it never flashes the wrong theme.
 - **Where it lives:** the light colours are in the `<style id="sd-theme">` block in `index.html`. Pre-theme copies of `index.html` and `ai-os.js` are in `backup-before-theme/`.
 
-## Views (shortcuts `⌘1`–`⌘7`, Settings `⌘,`)
+## Views (shortcuts `⌘1`–`⌘8`, Settings `⌘,`)
 | Tab | Purpose |
 |---|---|
 | **Apps** (`⌘1`) | Original Soda Desktop dashboard: live app grid, CPU/RAM/disk stats, command bar, bulk quit confirmations. |
-| **AI Studio** (`⌘2`) | Unified chat & web/app builder using **Google AI (Gemini API)**, **Meta Muse (`api.meta.ai`)**, **xAI Grok (`api.x.ai`)**, **ChatGPT (`api.openai.com`)**, **DeepSeek (`api.deepseek.com`)**, **Copilot (your OpenAI-compatible endpoint)**, **Local Mac Ollama**, or **Remote/Ubuntu Ollama**. Attach Claude notes or local files as context, toggle Dev Tools (`<<<FILE_WRITE>>>` / `<<<SHELL>>>` action cards), and preview generated HTML/CSS/JS live inside a sandboxed iframe. |
+| **AI Studio** (`⌘2`) | Unified chat & web/app builder using **Google AI (Gemini API)**, **Meta Muse (`api.meta.ai`)**, **xAI Grok (`api.x.ai`)**, **ChatGPT (`api.openai.com`)**, **DeepSeek (`api.deepseek.com`)**, **Copilot (your OpenAI-compatible endpoint)**, **Local Mac Ollama**, or **Remote/Ubuntu Ollama**. Attach AI skills, Claude notes, or local files as context, toggle Dev Tools (`<<<FILE_WRITE>>>` / `<<<SHELL>>>` action cards), and preview generated HTML/CSS/JS live inside a sandboxed iframe. |
 | **Ollama & Models** (`⌘3`) | Hardware diagnostics, Local vs Remote target switcher (auto-normalizes `/v1`, `/api`, or bare `host:port`), live **Test Typed URL** probe, **Start/Stop Local**, **Check Update / Update Ollama**, OpenAI-compatible `/v1` endpoint copy chip, hardware-tuned defaults, per-model **Update / Delete / Unload**, and recommended local models sized for your Mac's RAM. |
 | **Hermes** (`⌘4`) | Nous Research **Hermes Agent** integration: CLI, update status (`.update_check`), & Gateway (`:8642`) status, one-click **Update Hermes (`hermes update`)**, update-policy toggles (`updates.check`, `pre_update_backup`), safe in-place **Save & Patch `~/.hermes/config.yaml` + `.env`** (preserves existing v0.21+ config sections and creates `.bak`), Start/Stop Gateway, and quick one-shot CLI runner. |
-| **Claude Notes** (`⌘5`) | Searchable, categorized vault of `~/Documents/Claude/` docs (flags `.icloud` stubs safely), markdown preview/edit, custom notes saved in `~/Documents/Claude/AI-Dev-OS-Notes/`, and one-click **Send to AI Studio**. |
-| **Files** (`⌘6`) | Local file explorer & editor with bookmarks, Git branch/status badge, create file/folder, Reveal in Finder, `⌘S` save, HTML live preview, and **Attach to AI**. |
-| **Terminal** (`⌘7`) | Async `zsh -lc` command runner with working directory picker, quick-dev chips, history (`↑`/`↓`), stop/cancel support, and exit code/duration reporting. |
+| **Skills** (`⌘5`) | Unified **AI Skills** browser & manager indexing `SKILL.md` across `~/.agents/skills`, `~/.claude/skills`, `~/.hermes/skills`, `~/.codex/skills`, and `~/.gemini/antigravity/skills`. Search/filter by tool, preview `SKILL.md`, attach any skill to **AI Studio**, install skill packs (`npx skills add <owner/repo>`), and update installed skills. |
+| **Claude Notes** (`⌘6`) | Searchable, categorized vault of `~/Documents/Claude/` docs (flags `.icloud` stubs safely), markdown preview/edit, custom notes saved in `~/Documents/Claude/AI-Dev-OS-Notes/`, and one-click **Send to AI Studio**. |
+| **Files** (`⌘7`) | Local file explorer & editor with bookmarks, Git branch/status badge, create file/folder, Reveal in Finder, `⌘S` save, HTML live preview, and **Attach to AI**. |
+| **Terminal** (`⌘8`) | Async `zsh -lc` command runner with working directory picker, quick-dev chips, history (`↑`/`↓`), stop/cancel support, and exit code/duration reporting. |
 
 ## Files
 | File | Purpose |
