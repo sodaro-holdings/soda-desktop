@@ -40,6 +40,11 @@ header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .clock{text-align:right;min-width:160px}.clock b{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
 .clock span{display:block;color:var(--mut);font-size:12px}
 .hdr{display:flex;gap:6px}
+.links{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lchip{border:1px solid var(--line);background:var(--panel);border-radius:999px;height:30px;padding:0 12px;cursor:pointer;color:var(--txt);font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
+.lchip:hover{border-color:var(--acc)}
+.lchip i{width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.lchip.add{color:var(--mut);width:30px;padding:0;justify-content:center}
 .iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:10px;width:34px;height:34px;cursor:pointer;color:var(--mut);display:inline-grid;place-items:center;padding:0}
 .iconbtn:hover{color:var(--txt);border-color:var(--acc)}
 .iconbtn svg{width:17px;height:17px;display:block}
@@ -197,6 +202,7 @@ footer a{color:var(--acc2);cursor:pointer;text-decoration:none}
   <header>
     <div class="brand"><div class="logo">S</div><div><h1>Soda Desktop</h1><small id="greet">Loading...</small></div></div>
     <div class="stats" id="stats"></div>
+    <div class="links" id="ai-links" aria-label="AI web links"></div>
     <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
     <div class="hdr">
       <button class="iconbtn" id="btn-theme" title="Theme: Auto" aria-label="Theme: Auto"></button>
@@ -866,8 +872,23 @@ async function loadWs(force){
   if (WS && !force) return WS;
   try { const r = await getJSON("/api/ws/config"); if (r.ok) WS = r; } catch (e) {}
   if (WS && WS.error) toast(WS.error, "warn");
+  renderLinks();
   return WS;
 }
+/* header chips: open the pages listed in workspace.json "aiLinks" in your default browser */
+function renderLinks(){
+  const host = $("#ai-links"); if (!host) return;
+  const l = (WS && Array.isArray(WS.aiLinks)) ? WS.aiLinks : [];
+  const sig = JSON.stringify(l); if (host.dataset.sig === sig) return; host.dataset.sig = sig;
+  host.innerHTML = l.map((x, i) => `<button class="lchip" data-link="${i}" title="Open ${esc(x.name)} (${esc(x.host)}) in your browser"><i></i>${esc(x.name)}</button>`).join("")
+    + `<button class="lchip add" id="links-edit" title="Edit these links (aiLinks in workspace.json)" aria-label="Edit links">+</button>`;
+}
+$("#ai-links").addEventListener("click", async e => {
+  if (e.target.closest("#links-edit")) { const r = await post("/api/ws/open-config"); toast(r.message || "Done", r.ok ? "" : "warn"); setTimeout(() => loadWs(true), 500); return; }
+  const b = e.target.closest("[data-link]"); if (!b) return;
+  const r = await post("/api/ws/open-link", {index: Number(b.dataset.link)});
+  toast(r.message || "Done", r.ok ? "" : "warn");
+});
 const fmtWhen = ts => ts ? new Date(ts * 1000).toLocaleString([], {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"}) : "";
 const fmtFileSize = b => b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : b >= 1e3 ? Math.round(b / 1e3) + " KB" : (b || 0) + " B";
 const joinPath = (dir, name) => dir.endsWith("\\") ? dir + name : dir + "\\" + name;
@@ -1249,6 +1270,8 @@ function tick(){
 tick(); setInterval(tick, 1000);
 loadApps(false);
 loadAI();
+loadWs(true);
+setInterval(() => { if (!stopped) loadWs(true); }, 30000);
 setTimeout(() => loadHermes(true), 2500);
 setInterval(pollStatus, 3000);
 setInterval(() => { if (!stopped) loadAI(); }, 5000);

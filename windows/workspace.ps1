@@ -3,7 +3,8 @@
 #  Dot-sourced by server.ps1. Every path is checked against the allowed folders
 #  in %LOCALAPPDATA%\SodaDesktop\workspace.json. The window can read that file
 #  but never change it: edit it yourself (Notepad) to add or remove folders, or
-#  set "terminal": false to turn the Terminal off.
+#  set "terminal": false to turn the Terminal off. "aiLinks" lists the web
+#  pages the header chips open in your default browser (https only, max 8).
 #  The Terminal runs Windows PowerShell commands as you. Its folder must be an
 #  allowed folder, but a command itself can reach anything your account can.
 # =============================================================================
@@ -32,12 +33,33 @@ function Get-WsDefaults {
     return @{ notesDir = $claude; roots = $roots }
 }
 
+function Get-WsDefaultLinks {
+    return @([ordered]@{ name = 'Copilot'; url = 'https://m365.cloud.microsoft/chat' })
+}
+
+function ConvertTo-WsLinks($list) {
+    $out = @()
+    foreach ($x in @($list)) {
+        if (-not $x) { continue }
+        $n = ([string]$x.name).Trim()
+        $u = ([string]$x.url).Trim()
+        if (-not $n -or $n.Length -gt 24) { continue }
+        $uri = $null
+        if (-not [Uri]::TryCreate($u, [UriKind]::Absolute, [ref]$uri)) { continue }
+        if ($uri.Scheme -ne 'https' -or $uri.UserInfo) { continue }
+        $out += [ordered]@{ name = $n; url = $uri.AbsoluteUri; host = $uri.Host }
+        if ($out.Count -ge 8) { break }
+    }
+    return $out
+}
+
 function Get-WsConfig {
     $stamp = ''
     if (Test-Path -LiteralPath $WsConfigFile) { $stamp = [string](Get-Item -LiteralPath $WsConfigFile).LastWriteTimeUtc.Ticks }
     if ($script:WsCfg -and $stamp -eq $script:WsCfgStamp) { return $script:WsCfg }
     $d = Get-WsDefaults
-    $cfg = [ordered]@{ notesDir = $d.notesDir; roots = @($d.roots); terminal = $true; terminalTimeoutSec = 600; error = $null }
+    $cfg = [ordered]@{ notesDir = $d.notesDir; roots = @($d.roots); terminal = $true; terminalTimeoutSec = 600
+                       aiLinks = @(ConvertTo-WsLinks (Get-WsDefaultLinks)); error = $null }
     if ($stamp) {
         try {
             $j = [IO.File]::ReadAllText($WsConfigFile) | ConvertFrom-Json
@@ -45,6 +67,7 @@ function Get-WsConfig {
             if ($j.roots) { $cfg.roots = @($j.roots | ForEach-Object { [Environment]::ExpandEnvironmentVariables([string]$_) } | Where-Object { $_ }) }
             if ($null -ne $j.terminal) { $cfg.terminal = [bool]$j.terminal }
             if ($j.terminalTimeoutSec) { $cfg.terminalTimeoutSec = [math]::Min(3600, [math]::Max(10, [int]$j.terminalTimeoutSec)) }
+            if ($null -ne $j.aiLinks) { $cfg.aiLinks = @(ConvertTo-WsLinks $j.aiLinks) }
         } catch {
             $cfg.error = "workspace.json couldn't be read ($($_.Exception.Message)); using the default folders"
             Write-Log $cfg.error
@@ -52,8 +75,9 @@ function Get-WsConfig {
     } else {
         try {
             [ordered]@{
-                _help = 'Folders Soda Desktop may open (Notes, Files, Terminal). Edit this file, save it, and Soda Desktop picks it up. Set terminal to false to turn the Terminal off.'
+                _help = 'Folders Soda Desktop may open (Notes, Files, Terminal). Edit this file, save it, and Soda Desktop picks it up. Set terminal to false to turn the Terminal off. aiLinks are the header chips (name + https url); they only open the page in your browser.'
                 notesDir = $cfg.notesDir; roots = @($cfg.roots); terminal = $true; terminalTimeoutSec = 600
+                aiLinks = @(Get-WsDefaultLinks)
             } | ConvertTo-Json | Set-Content -LiteralPath $WsConfigFile -Encoding UTF8
             $stamp = [string](Get-Item -LiteralPath $WsConfigFile).LastWriteTimeUtc.Ticks
         } catch {}
@@ -324,7 +348,17 @@ function Invoke-WorkspaceRoute($ctx, [string]$m, [string]$p, $q, $b) {
     try {
         if ($key -eq 'GET /api/ws/config') {
             Send-Json $ctx 200 ([ordered]@{ ok = $true; notesDir = $cfg.notesDir; roots = @($cfg.roots); terminal = $cfg.terminal
-                                            terminalTimeoutSec = $cfg.terminalTimeoutSec; configFile = $WsConfigFile; error = $cfg.error })
+                                            terminalTimeoutSec = $cfg.terminalTimeoutSec; configFile = $WsConfigFile; error = $cfg.error
+                                            aiLinks = @($cfg.aiLinks | ForEach-Object { [ordered]@{ name = $_.name; host = $_.host } }) })
+            return $true
+        }
+        if ($key -eq 'POST /api/ws/open-link') {
+            $i = -1
+            [void][int]::TryParse((Get-Field $b 'index'), [ref]$i)
+            $links = @($cfg.aiLinks)
+            if ($i -lt 0 -or $i -ge $links.Count) { Send-Json $ctx 200 @{ ok = $false; message = 'That link is no longer in workspace.json.' }; return $true }
+            Start-Process -FilePath $links[$i].url
+            Send-Json $ctx 200 @{ ok = $true; message = ('Opening ' + $links[$i].name + ' in your browser') }
             return $true
         }
         if ($key -eq 'POST /api/ws/open-config') {

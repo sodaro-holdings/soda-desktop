@@ -4,7 +4,7 @@ The Windows version of Soda Desktop: a full-screen launcher that shows every app
 
 It's built to be safe on a managed work laptop:
 - **Nothing to install.** It runs on the Windows PowerShell 5.1 that comes with Windows. No admin rights needed.
-- **Nothing leaves the PC.** There are no cloud AI providers. The only outside calls are the ones you click: **Check for update** (GitHub) and model downloads (ollama.com).
+- **Nothing leaves the PC.** There are no cloud AI providers. The only outside calls are the ones you click: **Check for update** (GitHub) and model downloads (ollama.com). The header link chips just open a web page in your browser; Soda Desktop sends nothing to it.
 - **Files and Terminal stay in your work folders.** They open only the folders listed in `workspace.json`, which the window itself can't change.
 
 ## Install
@@ -82,6 +82,19 @@ These three tabs can open only the **allowed folders** listed in `%LOCALAPPDATA%
 - **Limits:** commands that wait for input aren't supported and stop at the time limit (10 minutes; change it with `terminalTimeoutSec`). At most 3 commands run at once.
 - **Shortcuts:** Up and Down recall history. `cls` clears the output. Quick buttons: `ollama list`, `ollama ps`, `hermes --version`, `hermes doctor` and more.
 - **Caution:** a command runs as you and can reach anything your account can, not just the allowed folders. To turn the Terminal off, set `"terminal": false` in `workspace.json`.
+
+## AI link chips (header)
+- Small chips next to the clock open AI web pages in your **default browser** (where you're already signed in). Soda Desktop only opens the page; it sends no prompts, files or keys.
+- The list is `"aiLinks"` in `workspace.json`. The default is **Copilot** (Microsoft 365 Copilot Chat). Click **+** to open the file in Notepad, edit it and save; the chips update within 30 seconds.
+- Only `https://` addresses are accepted, up to 8, names up to 24 characters. The window can't change the list, and it can only open entries in it.
+- Example:
+  ```json
+  "aiLinks": [
+    { "name": "Copilot", "url": "https://m365.cloud.microsoft/chat" },
+    { "name": "My AI tool", "url": "https://example.com/" }
+  ]
+  ```
+- On a work laptop, list only the AI tools your company has approved.
 
 ## Theme
 The button left of full screen cycles **Auto, Light, Dark**:
