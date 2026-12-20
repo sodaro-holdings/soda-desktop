@@ -96,6 +96,11 @@ These three tabs can open only the **allowed folders** listed in `%LOCALAPPDATA%
   ```
 - On a work laptop, list only the AI tools your company has approved.
 
+## AI status row (next to the tabs)
+- **Claude**, **Quick**, **Ollama** and **Hermes** show live status: running (green), stopped or needs setup (amber), or not found.
+- **Claude** and **Quick** open or switch to the app from your Start menu. With no Quick app installed, **Quick** opens an `aiLinks` entry whose name contains "Quick", if you add one.
+- **Ollama** and **Hermes** open the **Local AI** tab, where you can start, configure or update them.
+
 ## Theme
 The button left of full screen cycles **Auto, Light, Dark**:
 - the half-circle icon means **Auto**, which follows Windows' light/dark setting (Settings > Personalization > Colors) live

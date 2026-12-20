@@ -45,6 +45,9 @@ header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .lchip:hover{border-color:var(--acc)}
 .lchip i{width:7px;height:7px;border-radius:50%;background:var(--acc)}
 .lchip.add{color:var(--mut);width:30px;padding:0;justify-content:center}
+.stack{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center}
+.lchip.st i{background:var(--mut)}.lchip.st.on i{background:var(--ok)}.lchip.st.warn i{background:var(--warn)}
+.lchip .m{color:var(--mut);font-size:11.5px}
 .iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:10px;width:34px;height:34px;cursor:pointer;color:var(--mut);display:inline-grid;place-items:center;padding:0}
 .iconbtn:hover{color:var(--txt);border-color:var(--acc)}
 .iconbtn svg{width:17px;height:17px;display:block}
@@ -218,6 +221,7 @@ footer a{color:var(--acc2);cursor:pointer;text-decoration:none}
     <button class="navtab" data-tab="notes">Claude Notes <kbd>Ctrl 4</kbd></button>
     <button class="navtab" data-tab="files">Files <kbd>Ctrl 5</kbd></button>
     <button class="navtab" data-tab="term">Terminal <kbd>Ctrl 6</kbd></button>
+    <div class="stack" id="ai-stack" aria-label="AI status"></div>
   </nav>
 
   <div class="view on" id="view-apps">
@@ -883,6 +887,44 @@ function renderLinks(){
   host.innerHTML = l.map((x, i) => `<button class="lchip" data-link="${i}" title="Open ${esc(x.name)} (${esc(x.host)}) in your browser"><i></i>${esc(x.name)}</button>`).join("")
     + `<button class="lchip add" id="links-edit" title="Edit these links (aiLinks in workspace.json)" aria-label="Edit links">+</button>`;
 }
+/* AI status row: Claude, Quick, Ollama, Hermes */
+const stackApp = re => apps.filter(a => re.test(a.name || "")).sort((a, b) => rank(b) - rank(a))[0] || null;
+const RE_CLAUDE = /^claude$/i, RE_QUICK = /amazon quick|aws quick|^quick$/i;
+function renderStack(){
+  const host = $("#ai-stack"); if (!host) return;
+  const chip = (id, label, cls, meta, title) => `<button class="lchip st ${cls}" data-st="${id}" title="${esc(title)}"><i></i>${esc(label)}<span class="m">${esc(meta)}</span></button>`;
+  const appChip = (id, label, a, miss) => !a ? chip(id, label, "", miss, label + " isn't in the Start menu")
+    : a.status.state === "stopped" ? chip(id, label, "warn", "stopped", "Click to open " + a.name)
+    : chip(id, label, "on", fmtMB(a.status.memMB), a.name + " is running. Click to switch to it");
+  const ql = (WS && WS.aiLinks || []).findIndex(x => /quick/i.test(x.name));
+  const qa = stackApp(RE_QUICK);
+  const ol = !AI ? chip("ollama", "Ollama", "", "checking", "Open Local AI")
+    : AI.reachable ? chip("ollama", "Ollama", "on", "v" + (AI.version || "?") + " \u00b7 " + (AI.models || []).length + " models", "Open Local AI")
+    : AI.installed ? chip("ollama", "Ollama", "warn", "stopped", "Ollama is installed but not running. Open Local AI")
+    : chip("ollama", "Ollama", "", "not installed", "Open Local AI");
+  const hm = !HM ? chip("hermes", "Hermes", "", "checking", "Open Local AI")
+    : !HM.installed ? chip("hermes", "Hermes", "", "not found", "Hermes Agent isn't installed")
+    : HM.gateway ? chip("hermes", "Hermes", "on", "GW :8642", "Hermes Gateway is running")
+    : HM.configured ? chip("hermes", "Hermes", "on", "ready", "Hermes uses Ollama on this PC")
+    : chip("hermes", "Hermes", "warn", "needs setup", "Hermes isn't set up for local Ollama. Open Local AI");
+  const html = [appChip("claude", "Claude", stackApp(RE_CLAUDE), "not found"),
+    qa ? appChip("quick", "Quick", qa, "") : chip("quick", "Quick", "", ql >= 0 ? "web" : "not found", ql >= 0 ? "Open Quick in your browser" : "Quick isn't in the Start menu"),
+    ol, hm].join("");
+  if (host.innerHTML !== html) host.innerHTML = html;
+}
+$("#ai-stack").addEventListener("click", async e => {
+  const b = e.target.closest("[data-st]"); if (!b) return;
+  const id = b.dataset.st;
+  if (id === "ollama" || id === "hermes") return setTab("ai");
+  const a = stackApp(id === "claude" ? RE_CLAUDE : RE_QUICK);
+  if (a) return act("launch", a);
+  if (id === "quick") {
+    const i = (WS && WS.aiLinks || []).findIndex(x => /quick/i.test(x.name));
+    if (i >= 0) { const r = await post("/api/ws/open-link", {index: i}); return toast(r.message || "Done", r.ok ? "" : "warn"); }
+  }
+  toast((id === "claude" ? "Claude" : "Quick") + " isn't in the Start menu on this PC", "warn");
+});
+setInterval(() => { if (!stopped) renderStack(); }, 3000);
 $("#ai-links").addEventListener("click", async e => {
   if (e.target.closest("#links-edit")) { const r = await post("/api/ws/open-config"); toast(r.message || "Done", r.ok ? "" : "warn"); setTimeout(() => loadWs(true), 500); return; }
   const b = e.target.closest("[data-link]"); if (!b) return;
@@ -1272,6 +1314,7 @@ loadApps(false);
 loadAI();
 loadWs(true);
 setInterval(() => { if (!stopped) loadWs(true); }, 30000);
+setInterval(() => { if (!stopped) loadHermes(false); }, 60000);
 setTimeout(() => loadHermes(true), 2500);
 setInterval(pollStatus, 3000);
 setInterval(() => { if (!stopped) loadAI(); }, 5000);
