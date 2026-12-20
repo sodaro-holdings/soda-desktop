@@ -16,6 +16,7 @@ const S = {
   ollamaRemote: null,
   ollamaUpdate: null,
   activeOllamaUpdate: false,
+  fcc: null,
   hermes: null,
   hermesUpdate: null,
   hermesOutput: "",
@@ -28,6 +29,7 @@ const S = {
   openaiModels: [],
   deepseekModels: [],
   copilotModels: [],
+  fccModels: [],
   provider: "gemini",
   model: "gemini-3.5-flash-lite",
   chat: [],
@@ -214,6 +216,7 @@ async function initData(){
 
   checkOllamaBadges();
   checkHermesBadge();
+  checkFccStatus();
   loadSkillsBadge();
   if (S.settings && S.settings.gemini && S.settings.gemini.hasKey) {
     loadGeminiModels(true);
@@ -257,7 +260,7 @@ function updateBadges(){
     const mOk = S.settings && S.settings.muse && S.settings.muse.hasKey;
     const xOk = S.settings && S.settings.grok && S.settings.grok.hasKey;
     const oOk = (S.ollamaLocal && S.ollamaLocal.reachable) || (S.ollamaRemote && S.ollamaRemote.reachable);
-    const active = [gOk && "Gemini", mOk && "Muse", xOk && "Grok", provReady("openai") && "ChatGPT", provReady("deepseek") && "DeepSeek", provReady("copilot") && "Copilot", oOk && "Ollama"].filter(Boolean);
+    const active = [gOk && "Gemini", mOk && "Muse", xOk && "Grok", provReady("openai") && "ChatGPT", provReady("deepseek") && "DeepSeek", provReady("copilot") && "Copilot", provReady("fcc") && "Free LLM", oOk && "Ollama"].filter(Boolean);
     sb.textContent = active.length > 1 ? `${active.length} ready` : (active[0] || "Setup");
     sb.className = "badge " + (active.length ? "ok" : "warn");
   }
@@ -375,8 +378,8 @@ async function loadGeminiModels(quiet){
   }
 }
 
-/* Extra OpenAI-compatible providers: ChatGPT, DeepSeek, Copilot */
-const EXTRA_PROVS = [["openai","o"],["deepseek","d"],["copilot","c"]];
+/* Extra OpenAI-compatible providers: ChatGPT, DeepSeek, Copilot, Free Claude Code (FCC) */
+const EXTRA_PROVS = [["openai","o"],["deepseek","d"],["copilot","c"],["fcc","f"]];
 function provInfo(p){
   return ({
     openai:   { label: "ChatGPT (OpenAI)", short: "ChatGPT",  model: "gpt-6.2-sol",    url: "https://api.openai.com/v1",
@@ -384,17 +387,37 @@ function provInfo(p){
     deepseek: { label: "DeepSeek",         short: "DeepSeek", model: "deepseek-flash", url: "https://api.deepseek.com",
                 def: ["deepseek-flash", "deepseek-v4-pro"] },
     copilot:  { label: "Copilot",          short: "Copilot",  model: "",               url: "", keyOptional: true, def: [] },
+    fcc:      { label: "Free Claude Code (FCC)", short: "Free LLM", model: "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b", url: "http://127.0.0.1:8082/v1",
+                keyOptional: true, def: ["nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"] },
   })[p];
 }
 const EXTRA_APP_RE = {
   openai:   /^chatgpt$|com\.openai\.chat/i,
   deepseek: /deepseek/i,
   copilot:  /^(microsoft )?copilot$|com\.microsoft\.copilot/i,
+  fcc:      /free claude code/i,
 };
 function provReady(p){
   const s = S.settings && S.settings[p];
   if (!s) return false;
+  if (p === "fcc") return !!(S.fcc && S.fcc.reachable);
   return p === "copilot" ? !!s.baseUrl : !!s.hasKey;
+}
+
+async function checkFccStatus(){
+  try {
+    const r = await api("/api/fcc/status");
+    if (r.ok) {
+      S.fcc = r;
+      if (r.reachable && Array.isArray(r.models) && r.models.length) {
+        S.fccModels = r.models.map(id => ({ id, displayName: id }));
+      }
+    }
+  } catch (e) { S.fcc = { reachable: false, installed: false, modelCount: 0, models: [] }; }
+  updateBadges();
+  renderStatusBar();
+  if (S.tab === "ollama") renderOllama();
+  if (S.tab === "studio") renderStudioSelectors();
 }
 
 async function loadOpenAICompatModels(prov, quiet){
@@ -676,6 +699,27 @@ function renderOllama(){
       </div>
       <div class="grid2">${recHtml}</div>
     </div>
+
+    <div class="panel" style="grid-column:1/-1">
+      <div class="panel-hdr">
+        <h3>Free LLM Proxy — Free Claude Code (FCC · <code>Alishahryar1/free-claude-code</code>)</h3>
+        <span class="row-wrap">
+          <span class="pill ${S.fcc?.reachable ? "ok" : "warn"}">${S.fcc?.reachable ? `Connected (${S.fcc.modelCount || 0} models)` : (S.fcc?.installed ? "Installed · Offline" : "Not installed")}</span>
+          <button class="btn sm" id="fcc-refresh">Refresh</button>
+        </span>
+      </div>
+      <div class="muted" style="margin-bottom:10px">Routes Claude Code, Hermes, Codex, Antigravity &amp; Soda AI Studio to 61 free/local/cloud providers (1.3B+ free tokens/mo via NVIDIA NIM, OpenRouter free, Groq, Cerebras, etc.) through local <code>${esc(S.fcc?.baseUrl || "http://127.0.0.1:8082/v1")}</code>.</div>
+      <div class="row-wrap" style="margin-bottom:10px">
+        <button class="btn cyan" id="fcc-start">Start FCC</button>
+        <button class="btn primary" id="fcc-studio">Use in AI Studio</button>
+        <button class="btn" id="fcc-admin">Open Admin UI</button>
+        <button class="btn" id="fcc-install-term">Install FCC in Terminal</button>
+      </div>
+      <div class="grid2">
+        <div class="cmd-copy"><span>curl -fsSL "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/main/scripts/install.sh" | sh</span><button class="btn sm" data-copytxt='curl -fsSL "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/main/scripts/install.sh" | sh'>Copy</button></div>
+        <div class="cmd-copy"><span>fcc-claude · fcc-hermes · fcc-codex · fcc-agy</span><button class="btn sm" data-copytxt="fcc-claude">Copy</button></div>
+      </div>
+    </div>
   `;
 }
 
@@ -788,6 +832,7 @@ function renderHermes(){
             <option value="openai"${mode==="openai"?" selected":""}>ChatGPT / OpenAI (api.openai.com/v1)</option>
             <option value="deepseek"${mode==="deepseek"?" selected":""}>DeepSeek (api.deepseek.com)</option>
             <option value="copilot"${mode==="copilot"?" selected":""}>Copilot (your OpenAI-compat endpoint)</option>
+            <option value="fcc"${mode==="fcc"?" selected":""}>Free Claude Code (local :8082 /v1)</option>
             <option value="custom"${mode==="custom"?" selected":""}>Custom OpenAI-compat URL</option>
           </select>
         </div>
@@ -1476,7 +1521,30 @@ function bindEvents(){
 
   // Ollama view delegation
   q("#ollama-content")?.addEventListener("click", async e => {
-    if (e.target.id === "ol-refresh") return refreshOllamaView();
+    if (e.target.id === "ol-refresh") { checkFccStatus(); return refreshOllamaView(); }
+    if (e.target.id === "fcc-refresh") return checkFccStatus();
+    if (e.target.id === "fcc-start") {
+      const r = await api("/api/fcc/start", { method: "POST" });
+      toast(r.message || "Done", r.ok ? "" : "warn");
+      setTimeout(checkFccStatus, 1800);
+      return;
+    }
+    if (e.target.id === "fcc-studio") {
+      S.provider = "fcc";
+      S.model = S.fccModels?.[0]?.id || S.settings?.fcc?.model || "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b";
+      return setTab("studio");
+    }
+    if (e.target.id === "fcc-admin") {
+      const r = await api("/api/open-url", { method: "POST", body: { provider: "fcc" } });
+      if (!r.ok) toast(r.error || "Could not open Admin UI", "warn");
+      return;
+    }
+    if (e.target.id === "fcc-install-term") {
+      const cmd = 'curl -fsSL "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/main/scripts/install.sh" | sh';
+      setTab("terminal");
+      q("#term-cmd").value = cmd;
+      return runShell(cmd);
+    }
     if (e.target.id === "ol-test") return probeOllamaForm();
     if (e.target.id === "ol-save") return saveOllamaSettings();
     if (e.target.id === "ol-start") {

@@ -335,6 +335,12 @@ sub default_config {
             model       => '',
             temperature => 0.4,
         },
+        fcc => {
+            apiKey      => '',
+            baseUrl     => 'http://127.0.0.1:8082/v1',
+            model       => 'nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b',
+            temperature => 0.4,
+        },
         workspace => {
             allowFullMachine => json_true(),
             roots => [ $CLAUDE_DIR, $DOCS_DIR, "$DOCS_DIR/GitHub", "$DOCS_DIR/PandaOS", "$DOCS_DIR/Websites" ],
@@ -384,6 +390,7 @@ sub oai_compat_info {
         openai   => { label => 'ChatGPT (OpenAI)', baseUrl => 'https://api.openai.com/v1', model => 'gpt-6.2-sol', noTemperature => 1 },
         deepseek => { label => 'DeepSeek',         baseUrl => 'https://api.deepseek.com',  model => 'deepseek-flash' },
         copilot  => { label => 'Copilot',          baseUrl => '',                          model => '', keyOptional => 1, azureHeader => 1 },
+        fcc      => { label => 'Free Claude Code (FCC)', baseUrl => 'http://127.0.0.1:8082/v1', model => 'nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b', keyOptional => 1 },
     );
     return $d{$p // ''};
 }
@@ -404,7 +411,7 @@ sub sanitize_config_for_client {
     my $xkey = $cfg->{grok}{apiKey} // '';
     my $xhint = length($xkey) >= 4 ? ($dots . substr($xkey, -4)) : (length($xkey) ? $dots : '');
     my %ext;
-    for my $pv (qw(openai deepseek copilot)) {
+    for my $pv (qw(openai deepseek copilot fcc)) {
         my $i  = oai_compat_info($pv);
         my $ek = $cfg->{$pv}{apiKey} // '';
         $ext{$pv} = {
@@ -574,7 +581,7 @@ sub env_diagnostics {
     }
 
     my %tools;
-    for my $t (qw(ollama hermes python3 perl git node npm bun brew port docker gcloud gemini claude codex curl)) {
+    for my $t (qw(ollama hermes fcc-server python3 perl git node npm bun brew port docker gcloud gemini claude codex curl)) {
         my $path = which_bin($t);
         $tools{$t} = { installed => length($path) ? json_true() : json_false(), path => $path };
     }
@@ -876,7 +883,7 @@ sub hermes_endpoint_for {
     if ($mode eq 'grok') {
         return (normalize_http_url($cfg->{grok}{baseUrl} // 'https://api.x.ai/v1'), 'grok');
     }
-    if ($mode =~ /^(?:openai|deepseek|copilot)$/) {
+    if ($mode =~ /^(?:openai|deepseek|copilot|fcc)$/) {
         my $i = oai_compat_info($mode);
         return (normalize_http_url($cfg->{$mode}{baseUrl} // $i->{baseUrl}), $mode);
     }
@@ -958,7 +965,7 @@ sub hermes_status {
     } elsif ($mode eq 'grok') {
         $ep_ok = length($cfg->{grok}{apiKey} // '') ? 1 : 0;
         $ep_err = $ep_ok ? '' : 'Add your xAI Grok API key in Settings';
-    } elsif ($mode =~ /^(?:openai|deepseek|copilot)$/) {
+    } elsif ($mode =~ /^(?:openai|deepseek|copilot|fcc)$/) {
         my $i = oai_compat_info($mode);
         if (!length $ep_url) {
             $ep_ok = 0; $ep_err = "Add the $i->{label} endpoint URL in Settings";
@@ -1107,10 +1114,10 @@ YAML
     } elsif ($mode eq 'grok' && length($cfg->{grok}{apiKey} // '')) {
         $set_env->('XAI_API_KEY', $cfg->{grok}{apiKey});
         $set_env->('OPENAI_API_KEY', $cfg->{grok}{apiKey});
-    } elsif ($mode =~ /^(?:openai|deepseek|copilot)$/ && length($cfg->{$mode}{apiKey} // '')) {
+    } elsif ($mode =~ /^(?:openai|deepseek|copilot|fcc)$/ && length($cfg->{$mode}{apiKey} // '')) {
         $set_env->('DEEPSEEK_API_KEY', $cfg->{deepseek}{apiKey}) if $mode eq 'deepseek';
         $set_env->('OPENAI_API_KEY', $cfg->{$mode}{apiKey});
-    } elsif ($mode eq 'copilot') {
+    } elsif ($mode eq 'copilot' || $mode eq 'fcc') {
         $set_env->('OPENAI_API_KEY', 'none');
     } elsif ($mode eq 'ollama-local' || $mode eq 'ollama-remote') {
         $set_env->('OPENAI_API_KEY', 'ollama');
@@ -1565,7 +1572,7 @@ sub handle {
         if $m eq 'GET' && $p eq '/ai-os.js';
 
     # Check if this request belongs to SodaAI
-    return 0 unless $p =~ m{^/api/(?:ai|ollama|gemini|muse|grok|openai|deepseek|copilot|hermes|device|skills|notes|files|shell|settings|jobs)(?:/|$)};
+    return 0 unless $p =~ m{^/api/(?:ai|ollama|gemini|muse|grok|openai|deepseek|copilot|fcc|hermes|device|skills|notes|files|shell|settings|jobs)(?:/|$)};
 
     # Require per-boot X-SD-Token on ALL AI OS API endpoints (read & write)
     unless (($r->{headers}{'x-sd-token'} // '') eq $token) {
@@ -1608,7 +1615,7 @@ sub handle {
         if (ref $body->{hermes} eq 'HASH') {
             my $h = $body->{hermes};
             $cfg->{hermes}{endpointMode} = $h->{endpointMode}
-                if defined $h->{endpointMode} && $h->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|openai|deepseek|copilot|custom)$/;
+                if defined $h->{endpointMode} && $h->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|openai|deepseek|copilot|fcc|custom)$/;
             if (exists $h->{customBaseUrl}) {
                 my $raw = $h->{customBaseUrl} // ''; $raw =~ s/^\s+|\s+$//g;
                 $cfg->{hermes}{customBaseUrl} = length($raw) ? (normalize_http_url($raw) || $cfg->{hermes}{customBaseUrl}) : '';
@@ -1645,7 +1652,7 @@ sub handle {
             $cfg->{gemini}{temperature} = 0 + $g->{temperature} if defined $g->{temperature} && $g->{temperature} =~ /^\d+(?:\.\d+)?$/ && $g->{temperature} <= 2;
             $cfg->{gemini}{systemPrompt} = $g->{systemPrompt} if defined $g->{systemPrompt};
         }
-        for my $prov (qw(muse grok openai deepseek copilot)) {
+        for my $prov (qw(muse grok openai deepseek copilot fcc)) {
             next unless ref $body->{$prov} eq 'HASH';
             my $pv = $body->{$prov};
             if ($pv->{clearKey}) {
@@ -1892,7 +1899,7 @@ SH
     }
     if ($m eq 'POST' && $p eq '/api/hermes/configure') {
         $cfg->{hermes}{endpointMode} = $body->{endpointMode}
-            if defined $body->{endpointMode} && $body->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|openai|deepseek|copilot|custom)$/;
+            if defined $body->{endpointMode} && $body->{endpointMode} =~ /^(?:ollama-local|ollama-remote|gemini|muse|grok|openai|deepseek|copilot|fcc|custom)$/;
         if (exists $body->{customBaseUrl}) {
             my $raw = $body->{customBaseUrl} // ''; $raw =~ s/^\s+|\s+$//g;
             $cfg->{hermes}{customBaseUrl} = length($raw) ? (normalize_http_url($raw) || $cfg->{hermes}{customBaseUrl}) : '';
@@ -2243,10 +2250,63 @@ SH
         $send_json->($fh, 200, openai_compat_list_models($cfg->{grok}{baseUrl} // 'https://api.x.ai/v1', $cfg->{grok}{apiKey} // '', 'xAI Grok'));
         return 1;
     }
-    if ($m eq 'GET' && $p =~ m{^/api/(openai|deepseek|copilot)/models$}) {
+    if ($m eq 'GET' && $p =~ m{^/api/(openai|deepseek|copilot|fcc)/models$}) {
         my $pv = $1;
         my $i  = oai_compat_info($pv);
         $send_json->($fh, 200, openai_compat_list_models($cfg->{$pv}{baseUrl} // $i->{baseUrl}, $cfg->{$pv}{apiKey} // '', $i->{label}, $i));
+        return 1;
+    }
+    if ($m eq 'GET' && $p eq '/api/fcc/status') {
+        my $base = normalize_http_url($cfg->{fcc}{baseUrl} // 'http://127.0.0.1:8082/v1') || 'http://127.0.0.1:8082/v1';
+        (my $admin = $base) =~ s{/v1$}{};
+        my $bin = which_bin('fcc-server');
+        my $app = (-d '/Applications/Free Claude Code.app') ? 1 : 0;
+        my $key = $cfg->{fcc}{apiKey} // '';
+        my @hdrs = length($key) ? ("Authorization: Bearer $key") : ();
+        my $res = curl_json({ method => 'GET', url => "$base/models", headers => \@hdrs, timeout => 3 });
+        my @models;
+        if ($res->{ok} && ref $res->{json} eq 'HASH' && ref $res->{json}{data} eq 'ARRAY') {
+            for my $m (@{ $res->{json}{data} }) {
+                push @models, $m->{id} if ref $m eq 'HASH' && length($m->{id} // '');
+            }
+        }
+        $send_json->($fh, 200, {
+            ok         => json_true(),
+            installed  => (length($bin) || $app) ? json_true() : json_false(),
+            binaryPath => $bin,
+            appPresent => $app ? json_true() : json_false(),
+            baseUrl    => $base,
+            adminUrl   => $admin,
+            reachable  => $res->{ok} ? json_true() : json_false(),
+            modelCount => scalar(@models),
+            models     => \@models,
+            error      => $res->{ok} ? '' : ($res->{error} || 'FCC proxy not running on :8082'),
+        });
+        return 1;
+    }
+    if ($m eq 'POST' && $p eq '/api/fcc/start') {
+        if (-d '/Applications/Free Claude Code.app') {
+            if (fork() == 0) {
+                open(STDIN, '<', '/dev/null'); open(STDOUT, '>', '/dev/null'); open(STDERR, '>', '/dev/null');
+                exec('/usr/bin/open', '/Applications/Free Claude Code.app') or _exit(127);
+            }
+            $send_json->($fh, 200, { ok => json_true(), message => 'Launching Free Claude Code.app…' });
+            return 1;
+        }
+        my $bin = which_bin('fcc-server');
+        unless (length $bin) {
+            $send_json->($fh, 200, { ok => json_false(), message => 'Free Claude Code is not installed yet. Run the install command in Terminal.' });
+            return 1;
+        }
+        my $log = "$LOGS_DIR/fcc-server.log";
+        if (fork() == 0) {
+            eval { setpgid(0, 0) };
+            open(STDIN, '<', '/dev/null');
+            open(STDOUT, '>>', $log);
+            open(STDERR, '>&', \*STDOUT);
+            exec { $bin } $bin or _exit(127);
+        }
+        $send_json->($fh, 200, { ok => json_true(), message => "Started fcc-server (logs: $log)" });
         return 1;
     }
 
@@ -2256,6 +2316,7 @@ SH
             openai   => 'https://chatgpt.com/',
             deepseek => 'https://chat.deepseek.com/',
             copilot  => 'https://copilot.microsoft.com/',
+            fcc      => 'http://127.0.0.1:8082/',
         );
         my $site = $body->{site} // '';
         my $url  = $web{$site};
@@ -2278,7 +2339,7 @@ SH
             $provider eq 'gemini' ? $cfg->{gemini}{model} :
             $provider eq 'muse'   ? $cfg->{muse}{model} :
             $provider eq 'grok'   ? $cfg->{grok}{model} :
-            $provider =~ /^(?:openai|deepseek|copilot)$/ ? ($cfg->{$provider}{model} // oai_compat_info($provider)->{model}) :
+            $provider =~ /^(?:openai|deepseek|copilot|fcc)$/ ? ($cfg->{$provider}{model} // oai_compat_info($provider)->{model}) :
             $cfg->{ollama}{defaultModel}
         );
         my $messages = ref $body->{messages} eq 'ARRAY' ? $body->{messages} : [];
@@ -2344,7 +2405,7 @@ SH
                 return { status => 'done', reply => $reply, provider => $provider, model => $model };
             }
 
-            if ($provider =~ /^(?:muse|grok|openai|deepseek|copilot)$/) {
+            if ($provider =~ /^(?:muse|grok|openai|deepseek|copilot|fcc)$/) {
                 my $info  = oai_compat_info($provider);
                 my $label = $info->{label};
                 my $key   = $cfg->{$provider}{apiKey} // '';

@@ -234,6 +234,7 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
               <option value="openai">ChatGPT (OpenAI API)</option>
               <option value="deepseek">DeepSeek (api.deepseek.com)</option>
               <option value="copilot">Copilot (your endpoint)</option>
+              <option value="fcc">Free Claude Code — Free LLM Proxy (:8082)</option>
               <option value="ollama-local">Ollama — Local Mac</option>
               <option value="ollama-remote">Ollama — Remote / Ubuntu</option>
             </select>
@@ -477,6 +478,17 @@ html[data-theme="light"] .term-out{background:#f8fafc;color:#1f2937}
     <div class="grid2">
       <div class="field"><label>Copilot Base URL (OpenAI-compatible)</label><input class="inp" id="set-curl" placeholder="https://YOUR-RESOURCE.openai.azure.com/openai/v1"></div>
       <div class="field"><label>Default Copilot Model / Deployment</label><input class="inp" id="set-cmodel" placeholder="your-deployment-name"></div>
+    </div>
+
+    <div class="field" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"><label>Free Claude Code (FCC) Proxy Token (optional) — <span id="set-fkey-status" class="muted"></span></label>
+      <div class="row-wrap"><input class="inp" type="password" id="set-fkey" placeholder="Leave blank unless Proxy Auth is enabled in FCC Admin" style="flex:1">
+      <button class="btn sm" id="set-test-fcc">Verify &amp; Load Models</button>
+      <button class="btn sm danger" id="set-clear-fkey">Clear</button></div>
+    </div>
+    <div class="muted" style="font-size:12px;margin:-4px 0 8px">Local multi-provider free LLM proxy (<code>Alishahryar1/free-claude-code</code>, 61 providers / 1.3B+ free tokens/mo). Default endpoint: <code>http://127.0.0.1:8082/v1</code>.</div>
+    <div class="grid2">
+      <div class="field"><label>FCC Base URL</label><input class="inp" id="set-furl" placeholder="http://127.0.0.1:8082/v1"></div>
+      <div class="field"><label>Default FCC Model</label><input class="inp" id="set-fmodel" placeholder="nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"></div>
     </div>
     <div class="field"><label>System Prompt</label><textarea class="ta" id="set-sysprompt" rows="4"></textarea></div>
     <div class="field">
