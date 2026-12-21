@@ -84,6 +84,10 @@ async function api(path, opts){
   const r = await fetch(path, init);
   let j;
   try { j = await r.json(); } catch (e) { throw new Error("HTTP " + r.status); }
+  if (r.status === 403 && j && /bad token/i.test(j.error || "")) {
+    if (!window.__SD_RELOADING) { window.__SD_RELOADING = true; location.reload(); }
+    throw new Error("Session refreshed — reloading…");
+  }
   if (!r.ok && !j.error && !j.message) throw new Error("HTTP " + r.status);
   return j;
 }
