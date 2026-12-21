@@ -708,13 +708,29 @@ function renderOllama(){
           <button class="btn sm" id="fcc-refresh">Refresh</button>
         </span>
       </div>
-      <div class="muted" style="margin-bottom:10px">Routes Claude Code, Hermes, Codex, Antigravity &amp; Soda AI Studio to 61 free/local/cloud providers (1.3B+ free tokens/mo via NVIDIA NIM, OpenRouter free, Groq, Cerebras, etc.) through local <code>${esc(S.fcc?.baseUrl || "http://127.0.0.1:8082/v1")}</code>.</div>
+      <div class="muted" style="margin-bottom:8px">Routes Claude Code, Hermes, Codex, Antigravity &amp; Soda AI Studio to free/local/cloud providers through local <code>${esc(S.fcc?.baseUrl || "http://127.0.0.1:8082/v1")}</code>.${S.fcc?.activeModel ? ` Active: <code>${esc(S.fcc.activeModel)}</code>` : ""}${S.fcc?.fallbacks ? ` · Fallbacks: <code>${esc(S.fcc.fallbacks)}</code>` : ""}</div>
       <div class="row-wrap" style="margin-bottom:10px">
+        ${Object.entries(S.fcc?.providers || {}).map(([k, ok]) => `<span class="pill ${ok ? "ok" : ""}">${esc(k)}: ${ok ? "✓" : "—"}</span>`).join("")}
+      </div>
+      <div class="row-wrap" style="margin-bottom:10px">
+        <button class="btn primary" id="fcc-autoconfig" title="Sync saved Soda Desktop keys + Ollama fallback into ~/.fcc/.env and reload FCC">Auto-Configure Free LLMs</button>
         <button class="btn cyan" id="fcc-start">Start FCC</button>
-        <button class="btn primary" id="fcc-studio">Use in AI Studio</button>
+        <button class="btn" id="fcc-studio">Use in AI Studio</button>
         <button class="btn" id="fcc-admin">Open Admin UI</button>
         <button class="btn" id="fcc-install-term">Install FCC in Terminal</button>
       </div>
+      <details style="margin-bottom:10px">
+        <summary class="muted" style="cursor:pointer"><strong>Quick Free API Key Setup</strong> (paste any free-tier key and click Save &amp; Auto-Configure)</summary>
+        <div class="grid2" style="margin-top:8px">
+          <div class="field"><label>NVIDIA NIM Key (build.nvidia.com)</label><input class="inp" type="password" id="fcc-k-nvidia" placeholder="nvapi-… (optional)"></div>
+          <div class="field"><label>Groq Key (console.groq.com)</label><input class="inp" type="password" id="fcc-k-groq" placeholder="gsk_… (optional)"></div>
+          <div class="field"><label>Cerebras Key (cloud.cerebras.ai)</label><input class="inp" type="password" id="fcc-k-cerebras" placeholder="csk-… (optional)"></div>
+          <div class="field"><label>OpenRouter Key (openrouter.ai/keys)</label><input class="inp" type="password" id="fcc-k-openrouter" placeholder="sk-or-… (optional)"></div>
+          <div class="field"><label>SambaNova Key (cloud.sambanova.ai)</label><input class="inp" type="password" id="fcc-k-sambanova" placeholder="optional"></div>
+          <div class="field"><label>Mistral Key (console.mistral.ai)</label><input class="inp" type="password" id="fcc-k-mistral" placeholder="optional"></div>
+        </div>
+        <button class="btn sm primary" id="fcc-save-keys">Save Keys &amp; Sync to FCC</button>
+      </details>
       <div class="grid2">
         <div class="cmd-copy"><span>curl -fsSL "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/main/scripts/install.sh" | sh</span><button class="btn sm" data-copytxt='curl -fsSL "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/main/scripts/install.sh" | sh'>Copy</button></div>
         <div class="cmd-copy"><span>fcc-claude · fcc-hermes · fcc-codex · fcc-agy</span><button class="btn sm" data-copytxt="fcc-claude">Copy</button></div>
@@ -1523,6 +1539,18 @@ function bindEvents(){
   q("#ollama-content")?.addEventListener("click", async e => {
     if (e.target.id === "ol-refresh") { checkFccStatus(); return refreshOllamaView(); }
     if (e.target.id === "fcc-refresh") return checkFccStatus();
+    if (e.target.id === "fcc-autoconfig" || e.target.id === "fcc-save-keys") {
+      const keys = {};
+      const map = { nvidia_nim: "#fcc-k-nvidia", groq: "#fcc-k-groq", cerebras: "#fcc-k-cerebras", openrouter: "#fcc-k-openrouter", sambanova: "#fcc-k-sambanova", mistral: "#fcc-k-mistral" };
+      for (const [k, sel] of Object.entries(map)) {
+        const v = (q(sel)?.value || "").trim();
+        if (v) keys[k] = v;
+      }
+      const r = await api("/api/fcc/autoconfig", { method: "POST", body: { keys } });
+      toast(r.message || "FCC auto-configured", r.ok ? "" : "bad");
+      setTimeout(checkFccStatus, 2200);
+      return;
+    }
     if (e.target.id === "fcc-start") {
       const r = await api("/api/fcc/start", { method: "POST" });
       toast(r.message || "Done", r.ok ? "" : "warn");

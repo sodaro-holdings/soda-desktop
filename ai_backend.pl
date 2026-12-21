@@ -2260,7 +2260,7 @@ SH
         my $base = normalize_http_url($cfg->{fcc}{baseUrl} // 'http://127.0.0.1:8082/v1') || 'http://127.0.0.1:8082/v1';
         (my $admin = $base) =~ s{/v1$}{};
         my $bin = which_bin('fcc-server');
-        my $app = (-d '/Applications/Free Claude Code.app') ? 1 : 0;
+        my $app = (-d '/Applications/Free Claude Code.app' || -d "$HOME/Applications/Free Claude Code.app") ? 1 : 0;
         my $key = $cfg->{fcc}{apiKey} // '';
         my @hdrs = length($key) ? ("Authorization: Bearer $key") : ();
         my $res = curl_json({ method => 'GET', url => "$base/models", headers => \@hdrs, timeout => 3 });
@@ -2270,17 +2270,156 @@ SH
                 push @models, $m->{id} if ref $m eq 'HASH' && length($m->{id} // '');
             }
         }
+        my %fcc_env;
+        my $env_path = "$HOME/.fcc/.env";
+        if (-f $env_path) {
+            my $raw = dec_utf8(read_file_raw($env_path) // '');
+            for my $line (split /\r?\n/, $raw) {
+                if ($line =~ /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/) {
+                    my ($k, $v) = ($1, $2);
+                    $v =~ s/^\s+|\s+$//g;
+                    $v =~ s/^["']|["']$//g;
+                    $fcc_env{$k} = $v;
+                }
+            }
+        }
+        my %providers = (
+            ollama      => (length($fcc_env{OLLAMA_BASE_URL} // '') || grep { /ollama\// } @models) ? json_true() : json_false(),
+            gemini      => length($fcc_env{GEMINI_API_KEY} // '')      ? json_true() : json_false(),
+            nvidia_nim  => length($fcc_env{NVIDIA_NIM_API_KEY} // '')  ? json_true() : json_false(),
+            groq        => length($fcc_env{GROQ_API_KEY} // '')        ? json_true() : json_false(),
+            cerebras    => length($fcc_env{CEREBRAS_API_KEY} // '')    ? json_true() : json_false(),
+            openrouter  => length($fcc_env{OPENROUTER_API_KEY} // '')  ? json_true() : json_false(),
+            sambanova   => length($fcc_env{SAMBANOVA_API_KEY} // '')   ? json_true() : json_false(),
+            mistral     => length($fcc_env{MISTRAL_API_KEY} // '')     ? json_true() : json_false(),
+            huggingface => length($fcc_env{HUGGINGFACE_API_KEY} // '') ? json_true() : json_false(),
+            cohere      => length($fcc_env{COHERE_API_KEY} // '')      ? json_true() : json_false(),
+        );
         $send_json->($fh, 200, {
-            ok         => json_true(),
-            installed  => (length($bin) || $app) ? json_true() : json_false(),
-            binaryPath => $bin,
-            appPresent => $app ? json_true() : json_false(),
-            baseUrl    => $base,
-            adminUrl   => $admin,
-            reachable  => $res->{ok} ? json_true() : json_false(),
-            modelCount => scalar(@models),
-            models     => \@models,
-            error      => $res->{ok} ? '' : ($res->{error} || 'FCC proxy not running on :8082'),
+            ok          => json_true(),
+            installed   => (length($bin) || $app) ? json_true() : json_false(),
+            binaryPath  => $bin,
+            appPresent  => $app ? json_true() : json_false(),
+            baseUrl     => $base,
+            adminUrl    => $admin,
+            reachable   => $res->{ok} ? json_true() : json_false(),
+            modelCount  => scalar(@models),
+            models      => \@models,
+            activeModel => $fcc_env{MODEL} // '',
+            fallbacks   => $fcc_env{MODEL_FALLBACKS} // '',
+            providers   => \%providers,
+            error       => $res->{ok} ? '' : ($res->{error} || 'FCC proxy not running on :8082'),
+        });
+        return 1;
+    }
+    if ($m eq 'POST' && $p eq '/api/fcc/autoconfig') {
+        my $fcc_dir  = "$HOME/.fcc";
+        my $env_path = "$fcc_dir/.env";
+        make_path($fcc_dir);
+        my (%env, @order);
+        if (-f $env_path) {
+            my $raw = dec_utf8(read_file_raw($env_path) // '');
+            for my $line (split /\r?\n/, $raw) {
+                if ($line =~ /^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/) {
+                    push @order, $1 unless exists $env{$1};
+                    $env{$1} = $2;
+                }
+            }
+        }
+        my $set_kv = sub {
+            my ($k, $v) = @_;
+            return unless defined $v && length $v;
+            push @order, $k unless exists $env{$k};
+            $env{$k} = $v;
+        };
+        # 1. Sync already-saved Soda Desktop API keys (never echoed back)
+        my @synced;
+        if (length($cfg->{gemini}{apiKey} // '')) {
+            $set_kv->('GEMINI_API_KEY', $cfg->{gemini}{apiKey});
+            push @synced, 'gemini';
+        }
+        if (length($cfg->{openai}{apiKey} // '')) {
+            $set_kv->('OPENAI_API_KEY', $cfg->{openai}{apiKey});
+            push @synced, 'openai';
+        }
+        if (length($cfg->{deepseek}{apiKey} // '')) {
+            $set_kv->('DEEPSEEK_API_KEY', $cfg->{deepseek}{apiKey});
+            push @synced, 'deepseek';
+        }
+        if (length($cfg->{grok}{apiKey} // '')) {
+            $set_kv->('XAI_API_KEY', $cfg->{grok}{apiKey});
+            push @synced, 'xai';
+        }
+        # 2. Apply any free-tier keys explicitly submitted in this request
+        my %free_map = (
+            nvidia_nim  => 'NVIDIA_NIM_API_KEY',
+            groq        => 'GROQ_API_KEY',
+            cerebras    => 'CEREBRAS_API_KEY',
+            openrouter  => 'OPENROUTER_API_KEY',
+            sambanova   => 'SAMBANOVA_API_KEY',
+            mistral     => 'MISTRAL_API_KEY',
+            huggingface => 'HUGGINGFACE_API_KEY',
+            cohere      => 'COHERE_API_KEY',
+            gemini      => 'GEMINI_API_KEY',
+        );
+        if (ref $body->{keys} eq 'HASH') {
+            for my $k (sort keys %free_map) {
+                my $val = $body->{keys}{$k} // '';
+                $val =~ s/^\s+|\s+$//g;
+                next unless length $val;
+                $set_kv->($free_map{$k}, $val);
+                push @synced, $k unless grep { $_ eq $k } @synced;
+            }
+        }
+        # 3. Sync local Ollama URL & build automatic primary + fallback chain
+        my $ol_url = ollama_url_for($cfg, 'local') || 'http://127.0.0.1:11434';
+        $set_kv->('OLLAMA_BASE_URL', $ol_url);
+        my $ol_model = $cfg->{ollama}{defaultModel} || 'qwen3.8:27b';
+        my @chain;
+        push @chain, 'nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b' if length($env{NVIDIA_NIM_API_KEY} // '');
+        push @chain, 'gemini/' . ($cfg->{gemini}{model} || 'gemini-3.5-flash-lite') if length($env{GEMINI_API_KEY} // '');
+        push @chain, 'groq/llama-3.3-70b-versatile' if length($env{GROQ_API_KEY} // '');
+        push @chain, 'cerebras/llama-3.3-70b' if length($env{CEREBRAS_API_KEY} // '');
+        push @chain, 'openrouter/openrouter/free' if length($env{OPENROUTER_API_KEY} // '');
+        push @chain, "ollama/$ol_model";
+        my $primary = $chain[0];
+        my $fallbacks = (@chain > 1) ? join(',', @chain[1 .. $#chain]) : '';
+        $set_kv->('MODEL', $primary);
+        $set_kv->('MODEL_FALLBACKS', $fallbacks) if length $fallbacks;
+
+        my $out = "# Managed by Free Claude Code + Soda Desktop Auto-Config (mode 0600)\n";
+        for my $k (@order) {
+            $out .= "$k=$env{$k}\n";
+        }
+        write_file_atomic($env_path, encode('UTF-8', $out), 0600);
+
+        # Update Soda Desktop's default FCC model to match
+        $cfg->{fcc}{model} = $primary;
+        save_config($cfg);
+
+        # Restart fcc-server if running so it picks up the updated ~/.fcc/.env
+        my $bin = which_bin('fcc-server');
+        my $restarted = 0;
+        if (length $bin) {
+            system('/usr/bin/pkill', '-f', 'fcc-server');
+            select(undef, undef, undef, 0.5);
+            my $log = "$LOGS_DIR/fcc-server.log";
+            if (fork() == 0) {
+                eval { setpgid(0, 0) };
+                open(STDIN, '<', '/dev/null');
+                open(STDOUT, '>>', $log);
+                open(STDERR, '>&', \*STDOUT);
+                exec { $bin } $bin or _exit(127);
+            }
+            $restarted = 1;
+        }
+        $send_json->($fh, 200, {
+            ok        => json_true(),
+            synced    => \@synced,
+            primary   => $primary,
+            fallbacks => $fallbacks,
+            restarted => $restarted ? json_true() : json_false(),
+            message   => "Auto-configured FCC ($primary" . ($fallbacks ? " + fallbacks" : "") . ")",
         });
         return 1;
     }
